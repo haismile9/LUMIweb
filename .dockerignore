@@ -1,0 +1,63 @@
+# Node modules
+node_modules
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Environment files
+.env
+.env.local
+.env.*.local
+.env.production
+
+# Git
+.git
+.gitignore
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+coverage
+.nyc_output
+
+# Documentation
+*.md
+!README.md
+docs/
+postman/
+
+# Docker
+Dockerfile
+.dockerignore
+docker-compose*.yml
+
+# Build files
+dist
+build
+.next
+
+# Uploads (will be volume mounted)
+public/uploads/*
+!public/uploads/.gitkeep
+
+# Backups
+backups/
+
+# Logs
+logs
+*.log
+
+# Temp files
+tmp
+temp
+.cache
