@@ -1,0 +1,108 @@
+# LUMI Web - Project-wide .gitignore
+
+# Environment variables (NEVER commit these)
+.env
+.env.local
+.env*.local
+.env.production
+.env.development
+*.env
+
+# But keep example files for documentation
+!.env.example
+!.env.local.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Dependency directories
+node_modules/
+.pnp/
+.pnp.js
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# Testing
+coverage/
+*.lcov
+.nyc_output/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.sublime-workspace
+*.sublime-project
+
+# OS files
+Thumbs.db
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+tmp/
+
+# Database
+*.sqlite
+*.sqlite3
+*.db
+
+# Uploads (local development)
+uploads/*
+public/uploads/*
+!uploads/.gitkeep
+!public/uploads/.gitkeep
+
+# Redis persistence
+dump.rdb
+**/dump.rdb
+
+# Database backups (may contain sensitive data)
+backups/
+**/backups/
+*.backup
+*.dump
+*.sql.gz
+
+# Redis container config
+.env.redis-container
+**/.env.redis-container
+
+# Security audit (remove after fixes)
+# SECURITY_AUDIT.md
+
+# Archived documentation (move to docs/archive/)
+*_COMPLETE.md
+*_SUMMARY.md
+SHOPIFY_*.md
+!docs/archive/*.md
+
+# Utility script outputs
+fix-*.log
+migrate-*.log
+cleanup-*.log
+
+# Misc
+.vercel
+.turbo
+*.tgz
+.yarn/

@@ -1,0 +1,251 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:14-alpine
+    container_name: lumi-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-LUMI}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backups/postgres:/backups
+    networks:
+      - lumi-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: lumi-redis
+    restart: always
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    networks:
+      - lumi-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "--pass", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MinIO S3 Storage
+  minio:
+    image: minio/minio:latest
+    container_name: lumi-minio
+    restart: always
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
+    volumes:
+      - minio_data:/data
+    networks:
+      - lumi-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  # MinIO bucket initialization
+  minio-init:
+    image: minio/mc:latest
+    container_name: lumi-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    networks:
+      - lumi-network
+    entrypoint: >
+      /bin/sh -c "
+      sleep 10;
+      /usr/bin/mc alias set lumiminio http://minio:9000 ${S3_ACCESS_KEY} ${S3_SECRET_KEY};
+      
+      echo '📦 Creating buckets...';
+      /usr/bin/mc mb lumiminio/lumi-products --ignore-existing;
+      /usr/bin/mc mb lumiminio/lumi-brands --ignore-existing;
+      /usr/bin/mc mb lumiminio/lumi-categories --ignore-existing;
+      /usr/bin/mc mb lumiminio/lumi-marketing --ignore-existing;
+      /usr/bin/mc mb lumiminio/lumi-blog --ignore-existing;
+      /usr/bin/mc mb lumiminio/lumi-tryon-templates --ignore-existing;
+      /usr/bin/mc mb lumiminio/lumi-reviews --ignore-existing;
+      /usr/bin/mc mb lumiminio/lumi-users --ignore-existing;
+      /usr/bin/mc mb lumiminio/lumi-tryon-results --ignore-existing;
+      /usr/bin/mc mb lumiminio/lumi-reviews-pending --ignore-existing;
+      /usr/bin/mc mb lumiminio/lumi-orders --ignore-existing;
+      /usr/bin/mc mb lumiminio/lumi-admin --ignore-existing;
+      /usr/bin/mc mb lumiminio/lumi-backups --ignore-existing;
+      
+      echo '🔓 Setting public access for public buckets...';
+      /usr/bin/mc anonymous set download lumiminio/lumi-products;
+      /usr/bin/mc anonymous set download lumiminio/lumi-brands;
+      /usr/bin/mc anonymous set download lumiminio/lumi-categories;
+      /usr/bin/mc anonymous set download lumiminio/lumi-marketing;
+      /usr/bin/mc anonymous set download lumiminio/lumi-blog;
+      /usr/bin/mc anonymous set download lumiminio/lumi-tryon-templates;
+      /usr/bin/mc anonymous set download lumiminio/lumi-reviews;
+      
+      echo '🔐 Enabling versioning for important buckets...';
+      /usr/bin/mc version enable lumiminio/lumi-products;
+      /usr/bin/mc version enable lumiminio/lumi-users;
+      /usr/bin/mc version enable lumiminio/lumi-tryon-results;
+      /usr/bin/mc version enable lumiminio/lumi-orders;
+      /usr/bin/mc version enable lumiminio/lumi-admin;
+      /usr/bin/mc version enable lumiminio/lumi-backups;
+      
+      echo '✅ MinIO buckets initialized successfully!';
+      exit 0;
+      "
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: lumi-backend
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 5002
+      
+      # Database
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-LUMI}
+      
+      # Redis
+      REDIS_URL: redis://redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      
+      # MinIO/S3
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-http://localhost:9000}
+      
+      # JWT
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      
+      # Email (optional)
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS}
+      SMTP_FROM: ${SMTP_FROM}
+      
+    volumes:
+      - uploads_data:/app/public/uploads
+    networks:
+      - lumi-network
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:5002/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Frontend (Next.js)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    container_name: lumi-frontend
+    restart: always
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    networks:
+      - lumi-network
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)}).on('error', () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Admin Panel
+  admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    container_name: lumi-admin
+    restart: always
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - lumi-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: lumi-nginx
+    restart: always
+    depends_on:
+      - frontend
+      - admin
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./certbot/conf:/etc/letsencrypt:ro
+      - ./certbot/www:/var/www/certbot:ro
+    networks:
+      - lumi-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  # Certbot for SSL (Let's Encrypt)
+  certbot:
+    image: certbot/certbot
+    container_name: lumi-certbot
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    networks:
+      - lumi-network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  minio_data:
+    driver: local
+  uploads_data:
+    driver: local
+
+networks:
+  lumi-network:
+    driver: bridge
