@@ -46,6 +46,7 @@ model User {
   reviews       Review[]
   wishlist      WishlistItem[]
   sessions      Session[]
+  refreshTokens RefreshToken[]
   
   @@index([email])
   @@index([resetToken])
@@ -81,6 +82,24 @@ model Session {
   @@index([token])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  jti       String   @unique // JWT ID for token identification
+  expiresAt DateTime
+  
+  createdAt DateTime @default(now())
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([token])
+  @@index([jti])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
 }
 
 // ============================================

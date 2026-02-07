@@ -14,6 +14,7 @@ interface Category {
   isVisible: boolean;
   position: number;
   parentId?: string;
+  
   children?: Category[];
   _count?: {
     products: number;

@@ -18,6 +18,7 @@ import settingsRoute from './routes/settingsRouters.js';
 import couponsRoute from './routes/couponsRouters.js';
 import shippingRoute from './routes/shippingRouters.js';
 import paymentsRoute from './routes/paymentsRouters.js';
+import statsRoute from './routes/statsRouters.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { connectRedis } from './config/redis.js';
 import { validateEnv } from './config/envValidator.js';
@@ -80,6 +81,7 @@ app.use('/api/settings', settingsRoute);
 app.use('/api/coupons', couponsRoute);
 app.use('/api/shipping-methods', shippingRoute);
 app.use('/api/payments', paymentsRoute);
+app.use('/api/stats', statsRoute);
 
 // Health check
 app.get('/health', (req, res) => {

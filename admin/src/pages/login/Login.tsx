@@ -1,6 +1,6 @@
 import { useState, FormEvent } from 'react';
-import { useAppDispatch } from '../store/hooks';
-import { setCredentials } from '../store/slices/authSlice';
+import { useAppDispatch } from '../../store/hooks';
+import { setCredentials } from '../../store/slices/authSlice';
 import { toast } from 'sonner';
 
 export default function Login() {
@@ -27,7 +27,12 @@ export default function Login() {
         throw new Error(data.message || 'Login failed');
       }
 
-      dispatch(setCredentials({ user: data.user, token: data.token }));
+      dispatch(setCredentials({ 
+        user: data.user, 
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        expiresIn: data.expiresIn
+      }));
       toast.success('Đăng nhập thành công!');
     } catch (error: any) {
       toast.error(error.message || 'Đăng nhập thất bại');
@@ -55,6 +60,7 @@ export default function Login() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              autoComplete="email"
               className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               placeholder="admin@lumi.com"
             />
@@ -70,6 +76,7 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              autoComplete="current-password"
               className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               placeholder="••••••••"
             />

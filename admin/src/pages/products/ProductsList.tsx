@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import {
   Table,
   TableBody,
@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '../../components/ui/table';
-import { Plus, Search, Edit, Trash2, Eye, Package, RotateCcw, Archive, Trash } from 'lucide-react';
+import { Plus, Search, Edit, Eye, Package, RotateCcw, Archive, Trash } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DeleteConfirmDialog } from '../../components/DeleteConfirmDialog';
@@ -33,7 +33,7 @@ interface Product {
 }
 
 export default function ProductsList() {
-  const token = useAppSelector((state) => state.auth.token);
+  const accessToken = useAppSelector((state) => state.auth.accessToken);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -64,7 +64,7 @@ export default function ProductsList() {
   }, [page, search, statusFilter]);
 
   const fetchProducts = async () => {
-    if (!token) return;
+    if (!accessToken) return;
 
     setLoading(true);
 
@@ -79,7 +79,7 @@ export default function ProductsList() {
       const url = `http://127.0.0.1:5002/api/products?${queryParams}`;
 
       const response = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
       });
 
       const data = await response.json();
@@ -107,7 +107,7 @@ export default function ProductsList() {
     try {
       const response = await fetch(`http://127.0.0.1:5002/api/products/${archiveDialog.productId}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
       });
 
       if (response.ok) {
@@ -134,7 +134,7 @@ export default function ProductsList() {
     try {
       const response = await fetch(`http://127.0.0.1:5002/api/products/${restoreDialog.productId}/restore`, {
         method: 'PUT',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
       });
 
       if (response.ok) {
@@ -161,7 +161,7 @@ export default function ProductsList() {
     try {
       const response = await fetch(`http://127.0.0.1:5002/api/products/${deleteDialog.productId}?permanent=true`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
       });
 
       if (response.ok) {

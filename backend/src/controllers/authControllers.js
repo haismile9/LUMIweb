@@ -4,11 +4,13 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { sendPasswordResetEmail, sendVerificationEmail, sendWelcomeEmail } from "../services/emailService.js";
 import { 
-    createAdminSession, 
-    revokeAdminSession, 
-    revokeAllAdminSessions,
-    getAdminSessions 
-} from "../services/adminSessionService.js";
+    generateTokenPair,
+    verifyRefreshToken,
+    validateRefreshToken,
+    storeRefreshToken,
+    revokeRefreshToken,
+    revokeAllUserTokens
+} from "../services/jwtService.js";
 
 const generateToken = (userId) => {
     return jwt.sign(
@@ -161,23 +163,13 @@ export const login = async (req, res) => {
             });
         }
 
-        // Tạo token
-        const token = generateToken(user.id);
-
-        // Lưu session vào database
+        // Tạo JWT access token và refresh token
         const userAgent = req.headers['user-agent'] || 'Unknown';
         const ipAddress = req.ip || req.connection.remoteAddress || 'Unknown';
-        const expiresAt = new Date();
-        expiresAt.setDate(expiresAt.getDate() + 7); // 7 days from now
-
-        await prisma.session.create({
-            data: {
-                userId: user.id,
-                token,
-                expiresAt,
-                userAgent,
-                ipAddress
-            }
+        
+        const { accessToken, refreshToken, expiresIn } = await generateTokenPair(user, {
+            userAgent,
+            ipAddress,
         });
 
         // Loại bỏ password khỏi response
@@ -187,7 +179,9 @@ export const login = async (req, res) => {
 
         res.status(200).json({
             message: 'Đăng nhập thành công',
-            token,
+            accessToken,
+            refreshToken,
+            expiresIn,
             user: userWithoutPassword
         });
 
@@ -480,32 +474,53 @@ export const resendVerification = async (req, res) => {
 // REFRESH TOKEN - POST /api/auth/refresh
 export const refreshToken = async (req, res) => {
     try {
-        const { refreshToken } = req.body;
+        const { refreshToken: token } = req.body;
 
-        if (!refreshToken) {
+        if (!token) {
             return res.status(400).json({ 
                 message: 'Refresh token là bắt buộc' 
             });
         }
 
-        // Verify refresh token
-        const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET);
+        // Verify và validate refresh token từ database
+        const decoded = verifyRefreshToken(token);
+        
+        if (!decoded) {
+            return res.status(401).json({ 
+                message: 'Refresh token không hợp lệ' 
+            });
+        }
 
+        // Validate token trong database (check nếu bị revoke)
+        const isValid = await validateRefreshToken(decoded.jti);
+        
+        if (!isValid) {
+            return res.status(401).json({ 
+                message: 'Refresh token đã bị thu hồi hoặc không tồn tại' 
+            });
+        }
+
+        // Lấy user từ database
         const user = await prisma.user.findUnique({
             where: { id: decoded.id }
         });
 
         if (!user || user.status !== 'ACTIVE') {
             return res.status(401).json({ 
-                message: 'Token không hợp lệ' 
+                message: 'User không hợp lệ hoặc đã bị vô hiệu hóa' 
             });
         }
 
+        // Import dynamically to avoid circular dependency
+        const { generateAccessToken } = await import('../services/jwtService.js');
+        
         // Tạo access token mới
-        const newToken = generateToken(user.id);
+        const { accessToken, expiresIn } = generateAccessToken(user);
 
         res.status(200).json({
-            token: newToken
+            accessToken,
+            expiresIn,
+            message: 'Làm mới token thành công'
         });
     } catch (error) {
         console.error('Lỗi khi refresh token:', error);
@@ -742,11 +757,11 @@ export const adminLogin = async (req, res) => {
             });
         }
 
-        // Tạo session trong Redis
+        // Tạo JWT access token và refresh token
         const userAgent = req.headers['user-agent'] || 'Unknown';
         const ipAddress = req.ip || req.connection.remoteAddress || 'Unknown';
         
-        const sessionToken = await createAdminSession(user, {
+        const { accessToken, refreshToken, expiresIn } = await generateTokenPair(user, {
             userAgent,
             ipAddress,
         });
@@ -758,7 +773,9 @@ export const adminLogin = async (req, res) => {
 
         res.status(200).json({
             message: 'Đăng nhập Admin thành công',
-            token: sessionToken,
+            accessToken,
+            refreshToken,
+            expiresIn,
             user: userWithoutPassword
         });
 
@@ -774,10 +791,16 @@ export const adminLogin = async (req, res) => {
 // ADMIN LOGOUT - POST /api/auth/admin/logout
 export const adminLogout = async (req, res) => {
     try {
-        const sessionToken = req.sessionToken; // Được set bởi protectAdmin middleware
+        const { refreshToken } = req.body;
         
-        if (sessionToken) {
-            await revokeAdminSession(sessionToken, req.user.id);
+        // Logout có thể không cần refresh token (chỉ cần xóa token ở client)
+        // Nhưng nếu có, ta sẽ revoke nó để không thể refresh được nữa
+        if (refreshToken) {
+            const decoded = verifyRefreshToken(refreshToken);
+            if (decoded) {
+                await revokeRefreshToken(decoded.jti);
+                console.log(`🔒 Revoked refresh token for user ${req.user.email}`);
+            }
         }
 
         res.status(200).json({

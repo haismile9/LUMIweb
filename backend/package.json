@@ -36,6 +36,7 @@
     "bcryptjs": "^3.0.3",
     "blurhash": "^2.0.5",
     "cors": "^2.8.5",
+    "date-fns": "^4.1.0",
     "dateformat": "^5.0.3",
     "dotenv": "^17.2.3",
     "express": "^5.2.1",

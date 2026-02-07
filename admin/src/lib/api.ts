@@ -1,4 +1,6 @@
 // API client for admin dashboard
+import { toast } from 'sonner';
+
 const API_BASE_URL = 'http://127.0.0.1:5002/api';
 export const IMAGE_BASE_URL = 'http://127.0.0.1:5002';
 
@@ -21,10 +23,61 @@ function getAuthToken(): string | null {
     if (!parsed.auth) return null;
     
     const authState = JSON.parse(parsed.auth);
-    return authState.token || null;
+    return authState.accessToken || null;
   } catch (error) {
     console.error('Error getting auth token:', error);
     return null;
+  }
+}
+
+// Get refresh token from Redux persist store
+function getRefreshToken(): string | null {
+  try {
+    const persistRoot = localStorage.getItem('persist:root');
+    if (!persistRoot) return null;
+    
+    const parsed = JSON.parse(persistRoot);
+    if (!parsed.auth) return null;
+    
+    const authState = JSON.parse(parsed.auth);
+    return authState.refreshToken || null;
+  } catch (error) {
+    console.error('Error getting refresh token:', error);
+    return null;
+  }
+}
+
+// Refresh access token using refresh token
+async function refreshAccessToken(): Promise<boolean> {
+  try {
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) return false;
+
+    const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+
+    if (!response.ok) return false;
+
+    const data = await response.json();
+    
+    // Update access token in localStorage
+    const persistRoot = localStorage.getItem('persist:root');
+    if (persistRoot) {
+      const parsed = JSON.parse(persistRoot);
+      const authState = JSON.parse(parsed.auth);
+      authState.accessToken = data.accessToken;
+      authState.expiresIn = data.expiresIn;
+      parsed.auth = JSON.stringify(authState);
+      localStorage.setItem('persist:root', JSON.stringify(parsed));
+    }
+
+    return true;
+  } catch (error) {
+    console.error('Error refreshing token:', error);
+    return false;
   }
 }
 
@@ -44,6 +97,71 @@ function getHeaders(includeContentType = true): HeadersInit {
   return headers;
 }
 
+// Handle logout on 401
+function handleUnauthorized() {
+  // Clear persisted auth state
+  try {
+    const persistRoot = localStorage.getItem('persist:root');
+    if (persistRoot) {
+      const parsed = JSON.parse(persistRoot);
+      const authState = JSON.parse(parsed.auth);
+      authState.accessToken = null;
+      authState.refreshToken = null;
+      authState.user = null;
+      authState.expiresIn = null;
+      parsed.auth = JSON.stringify(authState);
+      localStorage.setItem('persist:root', JSON.stringify(parsed));
+    }
+  } catch (error) {
+    console.error('Error clearing auth:', error);
+  }
+  
+  // Show notification
+  toast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+  
+  // Redirect to login
+  window.location.href = '/login';
+}
+
+// Fetch wrapper with 401 handling and token refresh
+export async function fetchWithAuth(
+  url: string,
+  options: RequestInit = {}
+): Promise<Response> {
+  // First attempt
+  let response = await fetch(url, {
+    ...options,
+    headers: {
+      ...getHeaders(!options.body || !(options.body instanceof FormData)),
+      ...options.headers,
+    },
+  });
+
+  // If 401, try to refresh token and retry once
+  if (response.status === 401) {
+    const refreshed = await refreshAccessToken();
+    
+    if (refreshed) {
+      // Retry with new access token
+      response = await fetch(url, {
+        ...options,
+        headers: {
+          ...getHeaders(!options.body || !(options.body instanceof FormData)),
+          ...options.headers,
+        },
+      });
+    }
+    
+    // If still 401, logout
+    if (response.status === 401) {
+      handleUnauthorized();
+      throw new Error('Unauthorized');
+    }
+  }
+
+  return response;
+}
+
 // Generic API call handler
 async function apiCall<T>(
   endpoint: string,
@@ -58,6 +176,12 @@ async function apiCall<T>(
       ...options.headers,
     },
   });
+
+  // Handle 401 Unauthorized - Token expired or invalid
+  if (response.status === 401) {
+    handleUnauthorized();
+    throw new Error('Unauthorized');
+  }
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: 'Network error' }));
@@ -402,18 +526,21 @@ export const usersAPI = {
 
 // Dashboard/Stats API
 export const statsAPI = {
-  getDashboard: () => {
-    // For now, we'll aggregate from multiple endpoints
-    return Promise.all([
-      apiCall<any>('/products?limit=1'),
-      apiCall<any>('/orders?limit=1'),
-      apiCall<any>('/users?limit=1'),
-    ]).then(([products, orders, users]) => ({
-      totalProducts: products.pagination?.total || 0,
-      totalOrders: orders.pagination?.total || 0,
-      totalUsers: users.pagination?.total || 0,
-      totalRevenue: 0, // Calculate from orders if needed
-    }));
+  getDashboard: (period: 'weekly' | 'monthly' = 'weekly') => {
+    return apiCall<any>(`/stats/dashboard?period=${period}`);
+  },
+
+  getRevenue: (params?: {
+    startDate?: string;
+    endDate?: string;
+    groupBy?: 'daily' | 'weekly';
+  }) => {
+    const queryParams = new URLSearchParams();
+    if (params?.startDate) queryParams.append('startDate', params.startDate);
+    if (params?.endDate) queryParams.append('endDate', params.endDate);
+    if (params?.groupBy) queryParams.append('groupBy', params.groupBy);
+    
+    return apiCall<any>(`/stats/revenue?${queryParams}`);
   },
 };
 

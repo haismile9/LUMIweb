@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import prisma from "../config/db.js";
-import { validateAdminSession } from "../services/adminSessionService.js";
+import { verifyAccessToken } from "../services/jwtService.js";
 
 // ============================================================================
 // CUSTOMER AUTH - JWT đơn giản (không cần DB lookup mỗi request)
@@ -128,38 +128,38 @@ export const protect = async (req, res, next) => {
 };
 
 // ============================================================================
-// ADMIN AUTH - Redis Session (bảo mật cao, revoke ngay lập tức)
-// Ưu điểm: Revoke session ngay, track sessions, tự động hết hạn
+// ADMIN AUTH - JWT Access Token (stateless, scalable)
+// Ưu điểm: Scalable, không cần Redis, revoke qua refresh token blacklist
 // ============================================================================
 
-// Admin protect - Redis session validation
+// Admin protect - JWT access token validation
 export const protectAdmin = async (req, res, next) => {
     try {
-        let sessionToken;
+        let token;
 
-        // Lấy session token từ header Authorization
+        // Lấy access token từ header Authorization
         if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-            sessionToken = req.headers.authorization.split(' ')[1];
+            token = req.headers.authorization.split(' ')[1];
         }
 
         // Kiểm tra nếu không có token
-        if (!sessionToken) {
+        if (!token) {
             return res.status(401).json({ 
-                message: 'Không có session token, truy cập bị từ chối' 
+                message: 'Không có token, truy cập bị từ chối' 
             });
         }
 
-        // Validate session từ Redis
-        const sessionData = await validateAdminSession(sessionToken);
+        // Verify JWT access token
+        const decoded = verifyAccessToken(token);
 
-        if (!sessionData) {
+        if (!decoded) {
             return res.status(401).json({ 
-                message: 'Session không hợp lệ hoặc đã hết hạn' 
+                message: 'Token không hợp lệ hoặc đã hết hạn' 
             });
         }
 
-        // Kiểm tra role
-        if (sessionData.role !== 'ADMIN') {
+        // Kiểm tra role từ token
+        if (decoded.role !== 'ADMIN') {
             return res.status(403).json({ 
                 message: 'Chỉ Admin mới có quyền truy cập' 
             });
@@ -167,7 +167,7 @@ export const protectAdmin = async (req, res, next) => {
 
         // Verify user vẫn active trong database
         const user = await prisma.user.findUnique({
-            where: { id: sessionData.userId },
+            where: { id: decoded.id },
             select: {
                 id: true,
                 email: true,
@@ -184,11 +184,23 @@ export const protectAdmin = async (req, res, next) => {
         }
 
         req.user = user;
-        req.sessionToken = sessionToken; // Để có thể logout
         next();
 
     } catch (error) {
         console.error('Lỗi xác thực Admin:', error);
+        
+        if (error.name === 'JsonWebTokenError') {
+            return res.status(401).json({ 
+                message: 'Token không hợp lệ' 
+            });
+        }
+        
+        if (error.name === 'TokenExpiredError') {
+            return res.status(401).json({ 
+                message: 'Token đã hết hạn' 
+            });
+        }
+        
         res.status(401).json({ 
             message: 'Xác thực Admin thất bại' 
         });
