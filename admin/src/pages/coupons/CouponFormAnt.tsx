@@ -9,7 +9,6 @@ import { toast } from 'sonner';
 import { ArrowLeft } from 'lucide-react';
 import dayjs from 'dayjs';
 
-const { RangePicker } = DatePicker;
 const { TextArea } = Input;
 
 interface CouponFormValues {
@@ -21,7 +20,8 @@ interface CouponFormValues {
   maxDiscountAmount?: number;
   usageLimit?: number;
   usageLimitPerUser?: number;
-  dateRange?: [dayjs.Dayjs, dayjs.Dayjs];
+  startDate?: dayjs.Dayjs;
+  endDate?: dayjs.Dayjs;
   isActive: boolean;
 }
 
@@ -39,25 +39,26 @@ export default function CouponFormAnt() {
     if (id) {
       fetchCoupon();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const fetchCoupon = async () => {
     try {
       setLoading(true);
-      const data = await couponsAPI.getById(id!);
+      const response = await couponsAPI.getById(id!);
+      const data = response.data;
       
       const formValues: CouponFormValues = {
         code: data.code || '',
         description: data.description || undefined,
-        discountType: data.discountType || 'PERCENTAGE',
-        discountValue: data.discountValue || 0,
-        minOrderValue: data.minOrderValue || undefined,
-        maxDiscountAmount: data.maxDiscountAmount || undefined,
+        discountType: data.type || 'PERCENTAGE',
+        discountValue: Number(data.value) || 0,
+        minOrderValue: data.minOrderAmount ? Number(data.minOrderAmount) : undefined,
+        maxDiscountAmount: data.maxDiscountAmount ? Number(data.maxDiscountAmount) : undefined,
         usageLimit: data.usageLimit || undefined,
         usageLimitPerUser: data.usageLimitPerUser || undefined,
-        dateRange: data.startDate && data.endDate 
-          ? [dayjs(data.startDate), dayjs(data.endDate)]
-          : undefined,
+        startDate: data.startDate ? dayjs(data.startDate) : undefined,
+        endDate: data.endDate ? dayjs(data.endDate) : undefined,
         isActive: data.isActive ?? true,
       };
 
@@ -87,14 +88,14 @@ export default function CouponFormAnt() {
       const payload = {
         code: values.code.toUpperCase().trim(),
         description: values.description?.trim() || undefined,
-        discountType: values.discountType,
-        discountValue: values.discountValue,
-        minOrderValue: values.minOrderValue || undefined,
+        type: values.discountType,
+        value: values.discountValue,
+        minOrderAmount: values.minOrderValue || undefined,
         maxDiscountAmount: values.maxDiscountAmount || undefined,
         usageLimit: values.usageLimit || undefined,
         usageLimitPerUser: values.usageLimitPerUser || undefined,
-        startDate: values.dateRange?.[0]?.toISOString() || undefined,
-        endDate: values.dateRange?.[1]?.toISOString() || undefined,
+        startDate: values.startDate?.toISOString() || undefined,
+        endDate: values.endDate?.toISOString() || undefined,
         isActive: values.isActive,
       };
 
@@ -313,29 +314,44 @@ export default function CouponFormAnt() {
               </Form.Item>
             </div>
 
-            <Form.Item
-              label="Thời gian hiệu lực"
-              name="dateRange"
-              rules={[
-                {
-                  validator: (_, value) => {
-                    if (value && value[0] && value[1]) {
-                      if (value[1].isBefore(value[0])) {
+            <div className="grid grid-cols-2 gap-4">
+              <Form.Item
+                label="Ngày bắt đầu"
+                name="startDate"
+                tooltip="Để trống nếu không giới hạn thời gian"
+              >
+                <DatePicker
+                  className="w-full"
+                  format="DD/MM/YYYY"
+                  placeholder="Chọn ngày bắt đầu"
+                  showTime={false}
+                />
+              </Form.Item>
+
+              <Form.Item
+                label="Ngày kết thúc"
+                name="endDate"
+                tooltip="Để trống nếu không giới hạn thời gian"
+                rules={[
+                  {
+                    validator: (_, value) => {
+                      const startDate = form.getFieldValue('startDate');
+                      if (startDate && value && value.isBefore(startDate)) {
                         return Promise.reject('Ngày kết thúc phải sau ngày bắt đầu');
                       }
-                    }
-                    return Promise.resolve();
+                      return Promise.resolve();
+                    },
                   },
-                },
-              ]}
-            >
-              <RangePicker
-                className="w-full"
-                format="DD/MM/YYYY"
-                placeholder={['Ngày bắt đầu', 'Ngày kết thúc']}
-                showTime={false}
-              />
-            </Form.Item>
+                ]}
+              >
+                <DatePicker
+                  className="w-full"
+                  format="DD/MM/YYYY"
+                  placeholder="Chọn ngày kết thúc"
+                  showTime={false}
+                />
+              </Form.Item>
+            </div>
           </CardContent>
         </Card>
 

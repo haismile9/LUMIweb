@@ -31,6 +31,8 @@ import {
 import {
   LineChart,
   Line,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -398,7 +400,7 @@ export default function DashboardAnt() {
           <Card title="Biểu đồ doanh thu">
             {stats.revenueByPeriod.length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={stats.revenueByPeriod}>
+                <BarChart data={stats.revenueByPeriod}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                   <XAxis
                     dataKey="date"
@@ -409,9 +411,20 @@ export default function DashboardAnt() {
                   />
                   <YAxis
                     tick={{ fontSize: 12 }}
-                    tickFormatter={(value) =>
-                      `${(value / 1000000).toFixed(0)}M`
-                    }
+                    tickFormatter={(value) => {
+                      if (value >= 1000000) {
+                        return `${(value / 1000000).toFixed(1)}M`;
+                      } else if (value >= 1000) {
+                        return `${(value / 1000).toFixed(0)}K`;
+                      }
+                      return value.toString();
+                    }}
+                    label={{ 
+                      value: 'Doanh thu (đ)', 
+                      angle: -90, 
+                      position: 'insideLeft',
+                      style: { fontSize: 12, fill: '#666' }
+                    }}
                   />
                   <RechartsTooltip
                     formatter={(value: number | undefined) => formatCurrency(value || 0)}
@@ -422,15 +435,13 @@ export default function DashboardAnt() {
                     }}
                   />
                   <Legend />
-                  <Line
-                    type="monotone"
+                  <Bar
                     dataKey="revenue"
-                    stroke="#1677ff"
-                    dot={{ fill: '#1677ff', r: 4 }}
-                    activeDot={{ r: 6 }}
+                    fill="#1677ff"
                     name="Doanh thu"
+                    radius={[8, 8, 0, 0]}
                   />
-                </LineChart>
+                </BarChart>
               </ResponsiveContainer>
             ) : (
               <Empty description="Không có dữ liệu" style={{ marginTop: 24 }} />

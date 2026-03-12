@@ -227,7 +227,7 @@ export default function ProductEditAnt() {
         <Row gutter={24}>
           {/* Main Content */}
           <Col xs={24} lg={16}>
-            <Space direction="vertical" size="large" style={{ width: '100%' }}>
+            <Space orientation="vertical" size="large" style={{ width: '100%' }}>
               {/* Basic Info */}
               <Card title="Thông tin cơ bản">
                 <Form.Item
@@ -302,7 +302,7 @@ export default function ProductEditAnt() {
 
               {/* Variants */}
               <Card title="Biến thể sản phẩm">
-                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
                   {variants.map((variant, index) => (
                     <Card
                       key={index}
@@ -444,7 +444,7 @@ export default function ProductEditAnt() {
 
               {/* Actions */}
               <Divider />
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space orientation="vertical" style={{ width: '100%' }}>
                 <Button
                   type="primary"
                   htmlType="submit"

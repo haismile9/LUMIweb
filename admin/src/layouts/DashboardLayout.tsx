@@ -107,10 +107,37 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       },
     ];
 
-    pathSnippets.forEach((snippet, index) => {
-      const url = `/${pathSnippets.slice(0, index + 1).join('/')}`;
-      const isLast = index === pathSnippets.length - 1;
-      const title = breadcrumbNameMap[url] || snippet;
+    // Filter out ID segments (UUIDs/CUIDs) and process remaining
+    const filteredSnippets = pathSnippets.filter((snippet) => {
+      // Skip if it looks like an ID (CUID or UUID pattern)
+      return !(/^[a-z0-9]{25}$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(snippet));
+    });
+
+    // Helper function to get breadcrumb title
+    const getBreadcrumbTitle = (snippet: string, fullUrl: string): string => {
+      // Check if it's in the static map first
+      if (breadcrumbNameMap[fullUrl]) {
+        return breadcrumbNameMap[fullUrl];
+      }
+      
+      // Handle action keywords
+      const actionMap: Record<string, string> = {
+        'edit': 'Chỉnh sửa',
+        'new': 'Tạo mới',
+        'create': 'Tạo mới',
+      };
+      
+      if (actionMap[snippet]) {
+        return actionMap[snippet];
+      }
+      
+      return snippet;
+    };
+
+    filteredSnippets.forEach((snippet, index) => {
+      const url = `/${filteredSnippets.slice(0, index + 1).join('/')}`;
+      const isLast = index === filteredSnippets.length - 1;
+      const title = getBreadcrumbTitle(snippet, url);
 
       if (isLast) {
         items.push({ title: <span>{title}</span> });

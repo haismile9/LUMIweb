@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Form, Input, Button, Card, Typography, message } from 'antd';
+import { Form, Input, Button, Card, Typography, notification } from 'antd';
 import { UserOutlined, LockOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '../../store/hooks';
 import { setCredentials } from '../../store/slices/authSlice';
 
@@ -8,8 +9,10 @@ const { Title, Text } = Typography;
 
 export default function LoginAnt() {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [form] = Form.useForm();
+  const [api, contextHolder] = notification.useNotification();
 
   const handleSubmit = async (values: { email: string; password: string }) => {
     setLoading(true);
@@ -27,6 +30,7 @@ export default function LoginAnt() {
         throw new Error(data.message || 'Login failed');
       }
 
+      // Dispatch credentials to Redux
       dispatch(
         setCredentials({
           user: data.user,
@@ -35,19 +39,35 @@ export default function LoginAnt() {
           expiresIn: data.expiresIn,
         })
       );
-      message.success('Đăng nhập thành công!');
+
+      // Show success notification
+      api.success({
+        message: 'Đăng nhập thành công!',
+        placement: 'topRight',
+      });
+
+      // Wait a tick for Redux Persist to complete, then navigate
+      setTimeout(() => {
+        navigate('/', { replace: true });
+      }, 100);
     } catch (error: any) {
-      message.error(error.message || 'Đăng nhập thất bại');
+      api.error({
+        message: 'Đăng nhập thất bại',
+        description: error.message || 'Vui lòng kiểm tra lại thông tin',
+        placement: 'topRight',
+      });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
+    <>
+      {contextHolder}
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -108,5 +128,6 @@ export default function LoginAnt() {
         </Form>
       </Card>
     </div>
+    </>
   );
 }

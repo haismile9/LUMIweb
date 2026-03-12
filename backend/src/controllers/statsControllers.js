@@ -39,8 +39,7 @@ export const getDashboardStats = async (req, res) => {
     const totalRevenue = totalRevenueResult._sum.total || 0;
 
     // 2. Revenue by period (daily breakdown)
-    const revenueByDay = await prisma.order.groupBy({
-      by: ['createdAt'],
+    const revenueByDay = await prisma.order.findMany({
       where: {
         status: 'DELIVERED',
         paymentStatus: 'PAID',
@@ -48,7 +47,8 @@ export const getDashboardStats = async (req, res) => {
           gte: startDate
         }
       },
-      _sum: {
+      select: {
+        createdAt: true,
         total: true
       }
     });
@@ -58,7 +58,7 @@ export const getDashboardStats = async (req, res) => {
     revenueByDay.forEach(item => {
       const dateKey = new Date(item.createdAt).toLocaleDateString('vi-VN');
       const existing = revenueMap.get(dateKey) || 0;
-      revenueMap.set(dateKey, existing + (parseFloat(item._sum.total) || 0));
+      revenueMap.set(dateKey, existing + (parseFloat(item.total) || 0));
     });
 
     const formattedRevenueByPeriod = Array.from(revenueMap.entries())
@@ -239,8 +239,7 @@ export const getRevenueStats = async (req, res) => {
     const start = new Date(startDate);
     const end = new Date(endDate);
 
-    const revenueData = await prisma.order.groupBy({
-      by: ['createdAt'],
+    const revenueData = await prisma.order.findMany({
       where: {
         status: 'DELIVERED',
         paymentStatus: 'PAID',
@@ -249,23 +248,34 @@ export const getRevenueStats = async (req, res) => {
           lte: end
         }
       },
-      _sum: {
+      select: {
+        createdAt: true,
         total: true
-      },
-      _count: true
+      }
     });
 
-    const formattedData = revenueData.map(item => ({
-      date: new Date(item.createdAt).toLocaleDateString('vi-VN'),
-      revenue: parseFloat(item._sum.total || 0),
-      orderCount: item._count
-    }));
+    // Group by date
+    const revenueMap = new Map();
+    revenueData.forEach(item => {
+      const dateKey = new Date(item.createdAt).toLocaleDateString('vi-VN');
+      const existing = revenueMap.get(dateKey) || { revenue: 0, orderCount: 0 };
+      revenueMap.set(dateKey, {
+        revenue: existing.revenue + parseFloat(item.total || 0),
+        orderCount: existing.orderCount + 1
+      });
+    });
+
+    const formattedData = Array.from(revenueMap.entries())
+      .map(([date, data]) => ({
+        date,
+        revenue: data.revenue,
+        orderCount: data.orderCount
+      }))
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
     return res.json({
       success: true,
-      data: formattedData.sort((a, b) => 
-        new Date(a.date).getTime() - new Date(b.date).getTime()
-      ),
+      data: formattedData,
       timestamp: new Date()
     });
   } catch (error) {

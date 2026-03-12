@@ -84,19 +84,18 @@ export const getCouponById = async (req, res) => {
     try {
         const { id } = req.params;
 
+        if (!id) {
+            return res.status(400).json({
+                success: false,
+                message: 'ID không hợp lệ',
+            });
+        }
+
         const coupon = await prisma.coupon.findUnique({
-            where: { id: parseInt(id) },
+            where: { id },
             include: {
                 usages: {
-                    include: {
-                        user: {
-                            select: { id: true, name: true, email: true },
-                        },
-                        order: {
-                            select: { id: true, orderNumber: true, totalAmount: true },
-                        },
-                    },
-                    orderBy: { createdAt: 'desc' },
+                    orderBy: { usedAt: 'desc' },
                     take: 50,
                 },
                 _count: {
@@ -140,8 +139,8 @@ export const createCoupon = async (req, res) => {
             maxDiscountAmount,
             usageLimit,
             usageLimitPerUser,
-            validFrom,
-            validTo,
+            startDate,
+            endDate,
             description,
             isActive = true,
         } = req.body;
@@ -198,8 +197,8 @@ export const createCoupon = async (req, res) => {
                 maxDiscountAmount: maxDiscountAmount ? parseFloat(maxDiscountAmount) : null,
                 usageLimit: usageLimit ? parseInt(usageLimit) : null,
                 usageLimitPerUser: usageLimitPerUser ? parseInt(usageLimitPerUser) : null,
-                validFrom: validFrom ? new Date(validFrom) : null,
-                validTo: validTo ? new Date(validTo) : null,
+                startDate: startDate ? new Date(startDate) : null,
+                endDate: endDate ? new Date(endDate) : null,
                 description,
                 isActive,
             },
@@ -224,6 +223,13 @@ export const createCoupon = async (req, res) => {
 export const updateCoupon = async (req, res) => {
     try {
         const { id } = req.params;
+
+        if (!id) {
+            return res.status(400).json({
+                success: false,
+                message: 'ID không hợp lệ',
+            });
+        }
         const {
             code,
             type,
@@ -232,14 +238,14 @@ export const updateCoupon = async (req, res) => {
             maxDiscountAmount,
             usageLimit,
             usageLimitPerUser,
-            validFrom,
-            validTo,
+            startDate,
+            endDate,
             description,
             isActive,
         } = req.body;
 
         const existingCoupon = await prisma.coupon.findUnique({
-            where: { id: parseInt(id) },
+            where: { id },
         });
 
         if (!existingCoupon) {
@@ -279,17 +285,17 @@ export const updateCoupon = async (req, res) => {
         if (usageLimitPerUser !== undefined) {
             updateData.usageLimitPerUser = usageLimitPerUser ? parseInt(usageLimitPerUser) : null;
         }
-        if (validFrom !== undefined) {
-            updateData.validFrom = validFrom ? new Date(validFrom) : null;
+        if (startDate !== undefined) {
+            updateData.startDate = startDate ? new Date(startDate) : null;
         }
-        if (validTo !== undefined) {
-            updateData.validTo = validTo ? new Date(validTo) : null;
+        if (endDate !== undefined) {
+            updateData.endDate = endDate ? new Date(endDate) : null;
         }
         if (description !== undefined) updateData.description = description;
         if (isActive !== undefined) updateData.isActive = isActive;
 
         const coupon = await prisma.coupon.update({
-            where: { id: parseInt(id) },
+            where: { id },
             data: updateData,
         });
 
@@ -313,8 +319,15 @@ export const deleteCoupon = async (req, res) => {
     try {
         const { id } = req.params;
 
+        if (!id) {
+            return res.status(400).json({
+                success: false,
+                message: 'ID không hợp lệ',
+            });
+        }
+
         const existingCoupon = await prisma.coupon.findUnique({
-            where: { id: parseInt(id) },
+            where: { id },
             include: { _count: { select: { usages: true } } },
         });
 
@@ -328,7 +341,7 @@ export const deleteCoupon = async (req, res) => {
         // Nếu coupon đã được sử dụng, chỉ deactivate thay vì xóa
         if (existingCoupon._count.usages > 0) {
             await prisma.coupon.update({
-                where: { id: parseInt(id) },
+                where: { id },
                 data: { isActive: false },
             });
 
@@ -339,7 +352,7 @@ export const deleteCoupon = async (req, res) => {
         }
 
         await prisma.coupon.delete({
-            where: { id: parseInt(id) },
+            where: { id },
         });
 
         res.json({

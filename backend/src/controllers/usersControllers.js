@@ -7,10 +7,27 @@ export const getAllUsers = async (req, res) => {
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 10;
         const skip = (page - 1) * limit;
+        const search = req.query.search || '';
+        const role = req.query.role || '';
+
+        // Build where clause for filters
+        const where = {};
+        
+        if (search) {
+            where.OR = [
+                { name: { contains: search, mode: 'insensitive' } },
+                { email: { contains: search, mode: 'insensitive' } },
+            ];
+        }
+        
+        if (role && role !== 'all') {
+            where.role = role;
+        }
 
         // Lấy users và total count song song
         const [users, total] = await Promise.all([
             prisma.user.findMany({
+                where,
                 skip,
                 take: limit,
                 orderBy: { createdAt: 'desc' },
@@ -27,7 +44,7 @@ export const getAllUsers = async (req, res) => {
                     updatedAt: true,
                 }
             }),
-            prisma.user.count()
+            prisma.user.count(where)
         ]);
 
         res.status(200).json({

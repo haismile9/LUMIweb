@@ -26,19 +26,27 @@ export function WishlistButton({
   const [isInWishlist, setIsInWishlist] = useState(false);
   const [loading, setLoading] = useState(false);
   const user = useAppSelector((state) => state.auth.user);
+  const token = useAppSelector((state) => state.auth.token);
   const router = useRouter();
 
   useEffect(() => {
-    if (user) {
+    if (user && token) {
       checkWishlistStatus();
+    } else {
+      setIsInWishlist(false);
     }
-  }, [productId, user]);
+  }, [productId, user, token]);
 
   const checkWishlistStatus = async () => {
     try {
       const response = await wishlistApi.check(productId) as { inWishlist: boolean };
       setIsInWishlist(response.inWishlist || false);
-    } catch (error) {
+    } catch (error: any) {
+      // Silently handle authentication errors (expected for guests)
+      if (error?.message?.includes('token') || error?.message?.includes('Unauthorized')) {
+        setIsInWishlist(false);
+        return;
+      }
       console.error('Error checking wishlist:', error);
     }
   };
@@ -47,7 +55,7 @@ export function WishlistButton({
     e.preventDefault();
     e.stopPropagation();
 
-    if (!user) {
+    if (!user || !token) {
       router.push('/login');
       return;
     }
@@ -63,6 +71,11 @@ export function WishlistButton({
         setIsInWishlist(true);
       }
     } catch (error: any) {
+      // Handle authentication errors by redirecting to login
+      if (error?.message?.includes('token') || error?.message?.includes('Unauthorized')) {
+        router.push('/login');
+        return;
+      }
       console.error('Error toggling wishlist:', error);
       alert(error.message || 'Không thể cập nhật wishlist');
     } finally {

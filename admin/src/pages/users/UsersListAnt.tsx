@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Card,
   Table,
@@ -22,6 +23,7 @@ import {
   UserOutlined,
   TeamOutlined,
   CheckCircleOutlined,
+  EyeOutlined,
 } from '@ant-design/icons';
 import { usersAPI } from '@/lib/api';
 
@@ -33,7 +35,7 @@ interface User {
   name: string;
   email: string;
   role: string;
-  isEmailVerified: boolean;
+  emailVerified: boolean;
   createdAt: string;
 }
 
@@ -50,6 +52,7 @@ export default function UsersListAnt() {
   const [roleFilter, setRoleFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const navigate = useNavigate();
   const limit = 20;
 
   useEffect(() => {
@@ -98,7 +101,7 @@ export default function UsersListAnt() {
   };
 
   const adminCount = users.filter((u) => u.role === 'ADMIN').length;
-  const verifiedCount = users.filter((u) => u.isEmailVerified).length;
+  const verifiedCount = users.filter((u) => u.emailVerified).length;
 
   const columns: ColumnsType<User> = [
     {
@@ -138,8 +141,8 @@ export default function UsersListAnt() {
     },
     {
       title: 'XÁC THỰC EMAIL',
-      dataIndex: 'isEmailVerified',
-      key: 'isEmailVerified',
+      dataIndex: 'emailVerified',
+      key: 'emailVerified',
       width: 140,
       render: (verified: boolean) =>
         verified ? (
@@ -166,12 +169,21 @@ export default function UsersListAnt() {
       key: 'actions',
       width: 100,
       render: (_: any, record: User) => (
-        <Button
-          type="text"
-          danger
-          icon={<DeleteOutlined />}
-          onClick={() => handleDeleteUser(record.id, record.name)}
-        />
+        <Space>
+          <Button
+            type="text"
+            icon={<EyeOutlined />}
+            title="Xem chi tiết"
+            onClick={() => navigate(`/users/${record.id}`)}
+          />
+          <Button
+            type="text"
+            danger
+            icon={<DeleteOutlined />}
+            title="Xóa"
+            onClick={() => handleDeleteUser(record.id, record.name)}
+          />
+        </Space>
       ),
     },
   ];

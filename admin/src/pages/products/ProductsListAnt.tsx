@@ -3,10 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../store/hooks';
 import { Button } from '../../components/ui/button';
 import { Tabs as ShadTabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
-import { Table, Input, Space, Dropdown, Tag, Image, Tooltip } from 'antd';
+import { Table, Input, Dropdown, Tag, Image } from 'antd';
 import type { TableColumnsType, TableProps } from 'antd';
 import { 
-  Plus, Search, Edit, Eye,
+  Plus, Search,
   MoreVertical, Package 
 } from 'lucide-react';
 import { 
@@ -344,33 +344,13 @@ export default function ProductsListAnt() {
       title: 'Thao tác',
       key: 'action',
       fixed: 'right',
-      width: 100,
+      width: 80,
       render: (_, record) => (
-        <Space>
-          <Tooltip title="Xem trên web">
-            <a
-              href={`http://localhost:3000/product/${record.handle}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-blue-600 hover:text-blue-700"
-            >
-              <Eye className="h-4 w-4" />
-            </a>
-          </Tooltip>
-          <Tooltip title="Chỉnh sửa">
-            <Link
-              to={`/products/${record.id}/edit`}
-              className="text-blue-600 hover:text-blue-700"
-            >
-              <Edit className="h-4 w-4" />
-            </Link>
-          </Tooltip>
-          <Dropdown menu={{ items: getActionMenuItems(record) }} trigger={['click']}>
-            <button className="text-gray-600 hover:text-gray-700">
-              <MoreVertical className="h-4 w-4" />
-            </button>
-          </Dropdown>
-        </Space>
+        <Dropdown menu={{ items: getActionMenuItems(record) }} trigger={['click']}>
+          <button className="text-gray-600 hover:text-gray-700">
+            <MoreVertical className="h-4 w-4" />
+          </button>
+        </Dropdown>
       ),
     },
   ];
@@ -442,7 +422,7 @@ export default function ProductsListAnt() {
               total: total,
               showSizeChanger: false,
               showTotal: (total) => `Tổng ${total} sản phẩm`,
-              position: ['bottomCenter'],
+              placement: ['bottomCenter'],
             }}
             scroll={{ x: 1200 }}
             locale={{

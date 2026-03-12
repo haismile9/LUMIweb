@@ -404,9 +404,9 @@ export const couponsAPI = {
   create: (data: {
     code: string;
     description?: string;
-    discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
-    discountValue: number;
-    minOrderValue?: number;
+    type: 'PERCENTAGE' | 'FIXED_AMOUNT';
+    value: number;
+    minOrderAmount?: number;
     maxDiscountAmount?: number;
     usageLimit?: number;
     usageLimitPerUser?: number;
