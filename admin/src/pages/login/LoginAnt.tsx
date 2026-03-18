@@ -4,6 +4,7 @@ import { UserOutlined, LockOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '../../store/hooks';
 import { setCredentials } from '../../store/slices/authSlice';
+import { LoginFormValues, LoginResponse, SetCredentialsPayload } from '../../types/auth';
 
 const { Title, Text } = Typography;
 
@@ -11,10 +12,10 @@ export default function LoginAnt() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<LoginFormValues>();
   const [api, contextHolder] = notification.useNotification();
 
-  const handleSubmit = async (values: { email: string; password: string }) => {
+  const handleSubmit = async (values: LoginFormValues) => {
     setLoading(true);
 
     try {
@@ -24,7 +25,7 @@ export default function LoginAnt() {
         body: JSON.stringify(values),
       });
 
-      const data = await response.json();
+      const data: LoginResponse = await response.json();
 
       if (!response.ok) {
         throw new Error(data.message || 'Login failed');

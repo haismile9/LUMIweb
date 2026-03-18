@@ -1,18 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-
-interface User {
-  id: string;
-  email: string;
-  name: string;
-  role: string;
-}
-
-interface AuthState {
-  user: User | null;
-  accessToken: string | null;
-  refreshToken: string | null;
-  expiresIn: number | null; // seconds
-}
+import { AuthState, SetCredentialsPayload } from '../../types/auth';
 
 const initialState: AuthState = {
   user: null,
@@ -27,12 +14,7 @@ const authSlice = createSlice({
   reducers: {
     setCredentials: (
       state, 
-      action: PayloadAction<{ 
-        user: User; 
-        accessToken: string;
-        refreshToken: string;
-        expiresIn: number;
-      }>
+      action: PayloadAction<SetCredentialsPayload>
     ) => {
       state.user = action.payload.user;
       state.accessToken = action.payload.accessToken;
