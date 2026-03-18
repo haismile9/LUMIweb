@@ -44,53 +44,11 @@ import {
   Cell,
 } from 'recharts';
 import { statsAPI } from '@/lib/api';
+import { DashboardStatsResponse } from '@/types/dashboard';
 
 const { Title, Text } = Typography;
 
-interface DashboardStatsResponse {
-  success: boolean;
-  data: {
-    overview: {
-      totalProducts: number;
-      totalOrders: number;
-      totalCustomers: number;
-      totalRevenue: number;
-    };
-    growth: {
-      revenueGrowthPercent: number;
-      period: string;
-    };
-    revenueByPeriod: Array<{
-      date: string;
-      revenue: number;
-    }>;
-    bestSellingProducts: Array<{
-      productId: string;
-      title: string;
-      totalQuantity: number;
-      totalRevenue: number;
-      imageUrl: string | null;
-    }>;
-    recentOrders: Array<{
-      id: string;
-      orderNumber: string;
-      email: string;
-      total: number;
-      status: string;
-      paymentStatus: string;
-      createdAt: string;
-      productPreview: string;
-    }>;
-    ordersByStatus: {
-      pending: number;
-      confirmed: number;
-      processing: number;
-      shipped: number;
-      delivered: number;
-      cancelled: number;
-    };
-  };
-}
+
 
 const COLORS = ['#1677ff', '#52c41a', '#fa8c16', '#f5222d', '#722ed1', '#eb2f96'];
 
