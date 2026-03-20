@@ -1,43 +1,37 @@
 import express from 'express';
 import {
-    createVNPayPayment,
-    vnpayReturn,
-    vnpayIPN,
-    getVNPayBankList,
-    createMoMoPaymentHandler,
-    momoReturn,
-    momoIPN,
+    createPayment,
+    handleReturn,
+    handleWebhook,
+    getProviderInfo,
     getPaymentMethods,
-} from '../controllers/paymentsControllers.js';
+} from '../controllers/paymentController.js';
 
 const router = express.Router();
 
-// ==================== PUBLIC ROUTES ====================
+/**
+ * Public Payment Routes
+ * Unified endpoint structure for all payment providers
+ */
+
+// Create payment request
+// POST /api/payments/create { orderId, method: 'VNPAY'|'MOMO'|'SEPAY', bankCode?, requestType? }
+router.post('/create', createPayment);
+
+// Handle return from payment provider
+// GET /api/payments/return/:provider
+router.get('/return/:provider', handleReturn);
+
+// Handle webhook/IPN from payment provider
+// POST /api/payments/webhook/:provider
+router.post('/webhook/:provider', handleWebhook);
+
+// Get provider information (banks, etc.)
+// GET /api/payments/vnpay/info/banks
+router.get('/:provider/info/:action', getProviderInfo);
 
 // Get available payment methods
+// GET /api/payments/methods
 router.get('/methods', getPaymentMethods);
-
-// ==================== VNPAY ====================
-// Create VNPay payment
-router.post('/vnpay/create', createVNPayPayment);
-
-// VNPay return URL (redirect từ VNPay sau khi thanh toán)
-router.get('/vnpay/return', vnpayReturn);
-
-// VNPay IPN (Instant Payment Notification - server to server)
-router.get('/vnpay/ipn', vnpayIPN);
-
-// Get VNPay bank list
-router.get('/vnpay/banks', getVNPayBankList);
-
-// ==================== MOMO ====================
-// Create MoMo payment
-router.post('/momo/create', createMoMoPaymentHandler);
-
-// MoMo return URL (redirect từ MoMo sau khi thanh toán)
-router.get('/momo/return', momoReturn);
-
-// MoMo IPN (server to server notification)
-router.post('/momo/ipn', momoIPN);
 
 export default router;
