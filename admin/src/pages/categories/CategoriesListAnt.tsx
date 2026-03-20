@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Tree, Badge as AntBadge, Space, Tooltip } from 'antd';
+import { Tree, Badge as AntBadge, Space, Tooltip, Button } from 'antd';
 import type { TreeDataNode, TreeProps } from 'antd';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import { categoriesAPI } from '@/lib/api';
@@ -114,20 +113,16 @@ export default function CategoriesListAnt() {
             <Space>
               <Tooltip title="Chỉnh sửa">
                 <Link to={`/categories/${category.id}/edit`}>
-                  <Button variant="outline" size="sm" className="h-7 w-7 p-0">
-                    <Edit className="h-3 w-3" />
-                  </Button>
+                  <Button size="small" icon={<Edit className="h-3 w-3" />} />
                 </Link>
               </Tooltip>
               <Tooltip title="Xóa">
                 <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 w-7 p-0"
+                  size="small"
+                  danger
+                  icon={<Trash2 className="h-3 w-3" />}
                   onClick={() => handleDelete(category.id, (category._count?.products || 0) > 0)}
-                >
-                  <Trash2 className="h-3 w-3 text-red-600" />
-                </Button>
+                />
               </Tooltip>
             </Space>
           </div>
@@ -165,10 +160,7 @@ export default function CategoriesListAnt() {
           <p className="text-gray-600">Quản lý danh mục và phân loại sản phẩm</p>
         </div>
         <Link to="/categories/new">
-          <Button>
-            <Plus className="mr-2 h-4 w-4" />
-            Tạo danh mục
-          </Button>
+          <Button type="primary" icon={<Plus className="h-4 w-4" />}>Tạo danh mục</Button>
         </Link>
       </div>
 

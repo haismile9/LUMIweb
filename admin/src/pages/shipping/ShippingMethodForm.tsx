@@ -1,14 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
+import { Button, Card, Input, Switch, Spin } from 'antd';
 import { shippingMethodsAPI } from '@/lib/api';
 import { toast } from 'sonner';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+
+const { TextArea } = Input;
 
 interface ShippingMethodForm {
   code: string;
@@ -113,7 +110,7 @@ export default function ShippingMethodForm() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
-        <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+        <Spin size="large" />
       </div>
     );
   }
@@ -122,9 +119,7 @@ export default function ShippingMethodForm() {
     <div className="max-w-2xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" onClick={() => navigate('/shipping')}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
+        <Button icon={<ArrowLeft className="h-4 w-4" />} onClick={() => navigate('/shipping')} />
         <div>
           <h1 className="text-2xl font-bold">
             {isEditing ? 'Chỉnh sửa phương thức' : 'Thêm phương thức vận chuyển'}
@@ -138,14 +133,14 @@ export default function ShippingMethodForm() {
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Basic Info */}
         <Card>
-          <CardHeader>
-            <CardTitle>Thông tin cơ bản</CardTitle>
-            <CardDescription>Nhập thông tin phương thức vận chuyển</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+          <div className="mb-4">
+            <h3 className="text-lg font-semibold">Thông tin cơ bản</h3>
+            <p className="text-sm text-gray-600">Nhập thông tin phương thức vận chuyển</p>
+          </div>
+          <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="code">Mã phương thức *</Label>
+                <label htmlFor="code" className="text-sm font-medium">Mã phương thức *</label>
                 <Input
                   id="code"
                   placeholder="VD: standard, express"
@@ -155,7 +150,7 @@ export default function ShippingMethodForm() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="name">Tên hiển thị *</Label>
+                <label htmlFor="name" className="text-sm font-medium">Tên hiển thị *</label>
                 <Input
                   id="name"
                   placeholder="VD: Giao hàng tiêu chuẩn"
@@ -166,8 +161,8 @@ export default function ShippingMethodForm() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">Mô tả</Label>
-              <Textarea
+              <label htmlFor="description" className="text-sm font-medium">Mô tả</label>
+              <TextArea
                 id="description"
                 placeholder="VD: Giao hàng trong 3-5 ngày làm việc"
                 value={form.description}
@@ -180,23 +175,23 @@ export default function ShippingMethodForm() {
               <Switch
                 id="isActive"
                 checked={form.isActive}
-                onCheckedChange={(checked) => setForm({ ...form, isActive: checked })}
+                onChange={(checked) => setForm({ ...form, isActive: checked })}
               />
-              <Label htmlFor="isActive">Kích hoạt phương thức này</Label>
+              <label htmlFor="isActive" className="text-sm">Kích hoạt phương thức này</label>
             </div>
-          </CardContent>
+          </div>
         </Card>
 
         {/* Pricing */}
         <Card>
-          <CardHeader>
-            <CardTitle>Giá cước</CardTitle>
-            <CardDescription>Thiết lập phí vận chuyển</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+          <div className="mb-4">
+            <h3 className="text-lg font-semibold">Giá cước</h3>
+            <p className="text-sm text-gray-600">Thiết lập phí vận chuyển</p>
+          </div>
+          <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="basePrice">Phí vận chuyển (VNĐ) *</Label>
+                <label htmlFor="basePrice" className="text-sm font-medium">Phí vận chuyển (VNĐ) *</label>
                 <Input
                   id="basePrice"
                   type="number"
@@ -207,7 +202,7 @@ export default function ShippingMethodForm() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="freeShippingThreshold">Miễn phí khi đơn từ (VNĐ)</Label>
+                <label htmlFor="freeShippingThreshold" className="text-sm font-medium">Miễn phí khi đơn từ (VNĐ)</label>
                 <Input
                   id="freeShippingThreshold"
                   type="number"
@@ -220,7 +215,7 @@ export default function ShippingMethodForm() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="estimatedDays">Thời gian giao dự kiến</Label>
+              <label htmlFor="estimatedDays" className="text-sm font-medium">Thời gian giao dự kiến</label>
               <Input
                 id="estimatedDays"
                 placeholder="VD: 3-5 ngày làm việc"
@@ -228,18 +223,17 @@ export default function ShippingMethodForm() {
                 onChange={(e) => setForm({ ...form, estimatedDays: e.target.value })}
               />
             </div>
-          </CardContent>
+          </div>
         </Card>
 
         {/* Actions */}
         <div className="flex justify-end gap-4">
-          <Button type="button" variant="outline" onClick={() => navigate('/shipping')}>
+          <Button htmlType="button" onClick={() => navigate('/shipping')}>
             Hủy
           </Button>
-          <Button type="submit" disabled={saving}>
+          <Button type="primary" htmlType="submit" disabled={saving}>
             {saving ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 Đang lưu...
               </>
             ) : isEditing ? (

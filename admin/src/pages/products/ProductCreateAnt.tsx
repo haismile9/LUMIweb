@@ -1,9 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Form, Input, InputNumber, Select, Upload, Switch, Space, Button as AntButton, Tag } from 'antd';
+import { Form, Input, InputNumber, Select, Upload, Switch, Space, Tag, Button, Card, Alert } from 'antd';
 import type { FormProps, UploadFile, UploadProps } from 'antd';
 import { PlusOutlined, InboxOutlined, DeleteOutlined } from '@ant-design/icons';
 import { productsAPI, categoriesAPI } from '@/lib/api';
@@ -11,6 +8,15 @@ import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 
 const { TextArea } = Input;
+
+const CardHeader = ({ children }: { children: ReactNode }) => <div className="mb-4">{children}</div>;
+const CardContent = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
+  <div className={className}>{children}</div>
+);
+const CardTitle = ({ children }: { children: ReactNode }) => <h3 className="text-lg font-semibold">{children}</h3>;
+const CardDescription = ({ children }: { children: ReactNode }) => (
+  <p className="text-sm text-gray-600">{children}</p>
+);
 
 interface ProductFormValues {
   title: string;
@@ -248,9 +254,7 @@ export default function ProductCreateAnt() {
   return (
     <div className="space-y-6 p-6">
       <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" onClick={() => navigate('/products')}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
+        <Button icon={<ArrowLeft className="h-4 w-4" />} onClick={() => navigate('/products')} />
         <div>
           <h1 className="text-3xl font-bold">Thêm sản phẩm mới</h1>
           <p className="text-gray-600 mt-1">Tạo sản phẩm mới cho cửa hàng</p>
@@ -267,9 +271,7 @@ export default function ProductCreateAnt() {
         }}
       >
         {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+          <Alert type="error" message={error} showIcon className="mb-4" />
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -340,16 +342,16 @@ export default function ProductCreateAnt() {
                     value={currentOption.name}
                     onChange={(e) => setCurrentOption({ ...currentOption, name: e.target.value })}
                   />
-                  <AntButton type="primary" onClick={addOption}>
+                  <Button type="primary" onClick={addOption}>
                     Thêm tùy chọn
-                  </AntButton>
+                  </Button>
                 </Space.Compact>
 
                 {options.map((option, optIndex) => (
                   <div key={optIndex} className="border rounded-lg p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <h4 className="font-medium">{option.name}</h4>
-                      <AntButton
+                      <Button
                         type="text"
                         danger
                         icon={<DeleteOutlined />}
@@ -364,9 +366,9 @@ export default function ProductCreateAnt() {
                         onChange={(e) => setCurrentOption({ ...currentOption, value: e.target.value })}
                         onPressEnter={() => addOptionValue(optIndex)}
                       />
-                      <AntButton onClick={() => addOptionValue(optIndex)}>
+                      <Button onClick={() => addOptionValue(optIndex)}>
                         <PlusOutlined />
-                      </AntButton>
+                      </Button>
                     </Space.Compact>
 
                     <div className="flex flex-wrap gap-2">
@@ -399,7 +401,7 @@ export default function ProductCreateAnt() {
                     <div className="flex items-center justify-between">
                       <h4 className="font-medium">Variant {index + 1}</h4>
                       {variants.length > 1 && (
-                        <AntButton
+                        <Button
                           type="text"
                           danger
                           icon={<DeleteOutlined />}
@@ -493,9 +495,9 @@ export default function ProductCreateAnt() {
                   </div>
                 ))}
 
-                <AntButton type="dashed" onClick={addVariant} block icon={<PlusOutlined />}>
+                <Button type="dashed" onClick={addVariant} block icon={<PlusOutlined />}>
                   Thêm biến thể
-                </AntButton>
+                </Button>
               </CardContent>
             </Card>
 
@@ -568,12 +570,11 @@ export default function ProductCreateAnt() {
             </Card>
 
             <div className="sticky top-6 space-y-2">
-              <Button type="submit" className="w-full" disabled={loading}>
+              <Button type="primary" htmlType="submit" className="w-full" disabled={loading}>
                 {loading ? 'Đang xử lý...' : 'Tạo sản phẩm'}
               </Button>
               <Button
-                type="button"
-                variant="outline"
+                htmlType="button"
                 className="w-full"
                 onClick={() => navigate('/products')}
                 disabled={loading}

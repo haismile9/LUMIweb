@@ -1,9 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Edit, Trash2, Truck, DollarSign, Clock, CheckCircle, XCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button, Tag, Card } from 'antd';
 import { shippingMethodsAPI } from '@/lib/api';
 import { toast } from 'sonner';
 
@@ -69,8 +67,7 @@ export default function ShippingMethodsList() {
           <p className="text-gray-600">Quản lý các phương thức giao hàng</p>
         </div>
         <Link to="/shipping/new">
-          <Button>
-            <Plus className="h-4 w-4 mr-2" />
+          <Button type="primary" icon={<Plus className="h-4 w-4" />}>
             Thêm phương thức
           </Button>
         </Link>
@@ -79,7 +76,7 @@ export default function ShippingMethodsList() {
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
-          <CardContent className="pt-6">
+          <div className="pt-2">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-blue-100 rounded-lg">
                 <Truck className="h-5 w-5 text-blue-600" />
@@ -89,10 +86,10 @@ export default function ShippingMethodsList() {
                 <p className="text-2xl font-bold">{methods.length}</p>
               </div>
             </div>
-          </CardContent>
+          </div>
         </Card>
         <Card>
-          <CardContent className="pt-6">
+          <div className="pt-2">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-green-100 rounded-lg">
                 <CheckCircle className="h-5 w-5 text-green-600" />
@@ -104,10 +101,10 @@ export default function ShippingMethodsList() {
                 </p>
               </div>
             </div>
-          </CardContent>
+          </div>
         </Card>
         <Card>
-          <CardContent className="pt-6">
+          <div className="pt-2">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-gray-100 rounded-lg">
                 <XCircle className="h-5 w-5 text-gray-600" />
@@ -119,16 +116,13 @@ export default function ShippingMethodsList() {
                 </p>
               </div>
             </div>
-          </CardContent>
+          </div>
         </Card>
       </div>
 
       {/* Shipping Methods List */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Danh sách phương thức vận chuyển</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Card title="Danh sách phương thức vận chuyển">
+        <div>
           {loading ? (
             <div className="text-center py-8">
               <p className="text-gray-500">Đang tải...</p>
@@ -138,8 +132,7 @@ export default function ShippingMethodsList() {
               <Truck className="h-12 w-12 text-gray-300 mx-auto mb-4" />
               <p className="text-gray-500 mb-4">Chưa có phương thức vận chuyển nào</p>
               <Link to="/shipping/new">
-                <Button>
-                  <Plus className="h-4 w-4 mr-2" />
+                <Button type="primary" icon={<Plus className="h-4 w-4" />}>
                   Thêm phương thức đầu tiên
                 </Button>
               </Link>
@@ -165,9 +158,9 @@ export default function ShippingMethodsList() {
                       <div>
                         <div className="flex items-center gap-2">
                           <h3 className="font-semibold text-lg">{method.name}</h3>
-                          <Badge variant={method.isActive ? 'default' : 'secondary'}>
+                          <Tag color={method.isActive ? 'green' : 'default'}>
                             {method.isActive ? 'Hoạt động' : 'Đã tắt'}
-                          </Badge>
+                          </Tag>
                         </div>
                         <p className="text-sm text-gray-500 font-mono">{method.code}</p>
                         {method.description && (
@@ -194,24 +187,20 @@ export default function ShippingMethodsList() {
                     </div>
                     <div className="flex gap-2">
                       <Link to={`/shipping/${method.id}/edit`}>
-                        <Button variant="outline" size="sm">
-                          <Edit className="h-4 w-4" />
-                        </Button>
+                        <Button icon={<Edit className="h-4 w-4" />} />
                       </Link>
                       <Button
-                        variant="outline"
-                        size="sm"
+                        danger
+                        icon={<Trash2 className="h-4 w-4" />}
                         onClick={() => handleDelete(method.id, method.name)}
-                      >
-                        <Trash2 className="h-4 w-4 text-red-500" />
-                      </Button>
+                      />
                     </div>
                   </div>
                 </div>
               ))}
             </div>
           )}
-        </CardContent>
+        </div>
       </Card>
     </div>
   );

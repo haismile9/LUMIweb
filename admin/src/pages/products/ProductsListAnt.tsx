@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../store/hooks';
-import { Button } from '../../components/ui/button';
-import { Tabs as ShadTabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { Button, Tabs } from 'antd';
 import { Table, Input, Dropdown, Tag, Image } from 'antd';
 import type { TableColumnsType, TableProps } from 'antd';
 import { 
@@ -368,77 +367,81 @@ export default function ProductsListAnt() {
           <h1 className="text-3xl font-bold">Quản lý sản phẩm</h1>
           <p className="text-gray-600 mt-1">Quản lý toàn bộ sản phẩm trong hệ thống</p>
         </div>
-        <Button asChild>
-          <Link to="/products/new">
-            <Plus className="mr-2 h-4 w-4" />
+        <Link to="/products/new">
+          <Button type="primary" icon={<Plus className="h-4 w-4" />}>
             Thêm sản phẩm
-          </Link>
-        </Button>
+          </Button>
+        </Link>
       </div>
 
       {/* Status Tabs */}
-      <ShadTabs value={statusFilter} onValueChange={(value) => {
-        setStatusFilter(value);
-        setPage(1);
-      }}>
-        <div className="bg-white rounded-lg border">
-          <div className="p-4 border-b">
-            <div className="flex items-center justify-between gap-4">
-              <TabsList>
-                <TabsTrigger value="ACTIVE">
-                  Hoạt động {counts.active > 0 && <span className="ml-2 text-xs opacity-60">({counts.active})</span>}
-                </TabsTrigger>
-                <TabsTrigger value="DRAFT">
-                  Nháp {counts.draft > 0 && <span className="ml-2 text-xs opacity-60">({counts.draft})</span>}
-                </TabsTrigger>
-                <TabsTrigger value="ARCHIVED">
-                  Đã lưu trữ {counts.archived > 0 && <span className="ml-2 text-xs opacity-60">({counts.archived})</span>}
-                </TabsTrigger>
-              </TabsList>
-              
-              <Input
-                placeholder="Tìm kiếm sản phẩm..."
-                prefix={<Search className="h-4 w-4 text-gray-400" />}
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                style={{ width: 300 }}
-                allowClear
-              />
-            </div>
+      <div className="bg-white rounded-lg border">
+        <div className="p-4 border-b">
+          <div className="flex items-center justify-between gap-4">
+            <Tabs
+              activeKey={statusFilter}
+              onChange={(value) => {
+                setStatusFilter(value);
+                setPage(1);
+              }}
+              items={[
+                {
+                  key: 'ACTIVE',
+                  label: `Hoạt động${counts.active > 0 ? ` (${counts.active})` : ''}`,
+                },
+                {
+                  key: 'DRAFT',
+                  label: `Nháp${counts.draft > 0 ? ` (${counts.draft})` : ''}`,
+                },
+                {
+                  key: 'ARCHIVED',
+                  label: `Đã lưu trữ${counts.archived > 0 ? ` (${counts.archived})` : ''}`,
+                },
+              ]}
+            />
+
+            <Input
+              placeholder="Tìm kiếm sản phẩm..."
+              prefix={<Search className="h-4 w-4 text-gray-400" />}
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              style={{ width: 300 }}
+              allowClear
+            />
+          </div>
           </div>
 
-          <Table
-            columns={columns}
-            dataSource={products}
-            rowKey="id"
-            loading={loading}
-            onChange={handleTableChange}
-            pagination={{
-              current: page,
-              pageSize: limit,
-              total: total,
-              showSizeChanger: false,
-              showTotal: (total) => `Tổng ${total} sản phẩm`,
-              placement: ['bottomCenter'],
-            }}
-            scroll={{ x: 1200 }}
-            locale={{
-              emptyText: (
-                <div className="text-center py-12">
-                  <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <p className="text-lg font-medium">Không có sản phẩm nào</p>
-                  <p className="text-sm text-gray-600 mt-2">
-                    Bắt đầu bằng cách thêm sản phẩm đầu tiên
-                  </p>
-                </div>
-              ),
-            }}
-          />
-        </div>
-      </ShadTabs>
+        <Table
+          columns={columns}
+          dataSource={products}
+          rowKey="id"
+          loading={loading}
+          onChange={handleTableChange}
+          pagination={{
+            current: page,
+            pageSize: limit,
+            total: total,
+            showSizeChanger: false,
+            showTotal: (total) => `Tổng ${total} sản phẩm`,
+            placement: ['bottomCenter'],
+          }}
+          scroll={{ x: 1200 }}
+          locale={{
+            emptyText: (
+              <div className="text-center py-12">
+                <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <p className="text-lg font-medium">Không có sản phẩm nào</p>
+                <p className="text-sm text-gray-600 mt-2">
+                  Bắt đầu bằng cách thêm sản phẩm đầu tiên
+                </p>
+              </div>
+            ),
+          }}
+        />
+      </div>
 
       {/* Dialogs */}
       <DeleteConfirmDialog

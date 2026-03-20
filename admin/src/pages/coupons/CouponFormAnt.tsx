@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Form, Input, InputNumber, Select, Switch, DatePicker, Spin } from 'antd';
+import { Form, Input, InputNumber, Select, Switch, DatePicker, Spin, Button, Card } from 'antd';
 import type { FormProps } from 'antd';
 import { couponsAPI } from '@/lib/api';
 import { toast } from 'sonner';
@@ -127,9 +125,7 @@ export default function CouponFormAnt() {
     <div className="max-w-3xl mx-auto space-y-6 p-6">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" onClick={() => navigate('/coupons')}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
+        <Button icon={<ArrowLeft className="h-4 w-4" />} onClick={() => navigate('/coupons')} />
         <div>
           <h1 className="text-2xl font-bold">
             {isEditing ? 'Chỉnh sửa mã giảm giá' : 'Thêm mã giảm giá'}
@@ -152,11 +148,11 @@ export default function CouponFormAnt() {
       >
         {/* Basic Info */}
         <Card>
-          <CardHeader>
-            <CardTitle>Thông tin cơ bản</CardTitle>
-            <CardDescription>Nhập mã và mô tả mã giảm giá</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+          <div className="mb-4">
+            <h3 className="text-lg font-semibold">Thông tin cơ bản</h3>
+            <p className="text-sm text-gray-600">Nhập mã và mô tả mã giảm giá</p>
+          </div>
+          <div className="space-y-4">
             <Form.Item
               label="Mã giảm giá"
               name="code"
@@ -197,16 +193,16 @@ export default function CouponFormAnt() {
             >
               <Switch />
             </Form.Item>
-          </CardContent>
+          </div>
         </Card>
 
         {/* Discount Settings */}
         <Card className="mt-6">
-          <CardHeader>
-            <CardTitle>Cài đặt giảm giá</CardTitle>
-            <CardDescription>Thiết lập loại và giá trị giảm giá</CardDescription>
-          </CardHeader>
-          <CardContent>
+          <div className="mb-4">
+            <h3 className="text-lg font-semibold">Cài đặt giảm giá</h3>
+            <p className="text-sm text-gray-600">Thiết lập loại và giá trị giảm giá</p>
+          </div>
+          <div>
             <div className="grid grid-cols-2 gap-4">
               <Form.Item
                 label="Loại giảm giá"
@@ -278,16 +274,16 @@ export default function CouponFormAnt() {
                 </Form.Item>
               )}
             </div>
-          </CardContent>
+          </div>
         </Card>
 
         {/* Usage Limits */}
         <Card className="mt-6">
-          <CardHeader>
-            <CardTitle>Giới hạn sử dụng</CardTitle>
-            <CardDescription>Thiết lập số lần sử dụng và thời gian hiệu lực</CardDescription>
-          </CardHeader>
-          <CardContent>
+          <div className="mb-4">
+            <h3 className="text-lg font-semibold">Giới hạn sử dụng</h3>
+            <p className="text-sm text-gray-600">Thiết lập số lần sử dụng và thời gian hiệu lực</p>
+          </div>
+          <div>
             <div className="grid grid-cols-2 gap-4">
               <Form.Item
                 label="Tổng số lần sử dụng"
@@ -352,15 +348,15 @@ export default function CouponFormAnt() {
                 />
               </Form.Item>
             </div>
-          </CardContent>
+          </div>
         </Card>
 
         {/* Actions */}
         <div className="flex justify-end gap-4 mt-6">
-          <Button type="button" variant="outline" onClick={() => navigate('/coupons')}>
+          <Button htmlType="button" onClick={() => navigate('/coupons')}>
             Hủy
           </Button>
-          <Button type="submit" disabled={saving}>
+          <Button type="primary" htmlType="submit" disabled={saving}>
             {saving ? 'Đang lưu...' : isEditing ? 'Cập nhật' : 'Tạo mã giảm giá'}
           </Button>
         </div>
