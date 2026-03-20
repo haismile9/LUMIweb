@@ -705,7 +705,7 @@ export const adminLogin = async (req, res) => {
     try {
         const { email, password } = req.body;
         
-        console.log('🔐 Admin login attempt for email:', email);
+        console.log('🔐 Admin login attempt');
         
         // Kiểm tra dữ liệu đầu vào
         if (!email || !password) {
@@ -728,7 +728,7 @@ export const adminLogin = async (req, res) => {
         });
 
         if (!user) {
-            console.log('❌ Admin user not found:', email);
+            console.log('❌ Admin user not found');
             return res.status(401).json({ 
                 message: 'Email hoặc password không đúng' 
             });
@@ -736,7 +736,7 @@ export const adminLogin = async (req, res) => {
 
         // Kiểm tra có phải Admin không
         if (user.role !== 'ADMIN') {
-            console.log('❌ User is not admin:', email);
+            console.log('❌ User is not admin');
             return res.status(403).json({ 
                 message: 'Chỉ Admin mới có thể đăng nhập' 
             });
@@ -769,7 +769,7 @@ export const adminLogin = async (req, res) => {
         // Loại bỏ password khỏi response
         const { password: _, ...userWithoutPassword } = user;
 
-        console.log('✅ Admin login successful for:', userWithoutPassword.email);
+        console.log('✅ Admin login successful');
 
         res.status(200).json({
             message: 'Đăng nhập Admin thành công',

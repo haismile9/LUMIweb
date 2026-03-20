@@ -191,6 +191,25 @@ async function apiCall<T>(
   return response.json();
 }
 
+// Auth API
+export const authAPI = {
+  login: async (data: { email: string; password: string }) => {
+    const response = await fetch(`${API_BASE_URL}/auth/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+
+    const result = await response.json().catch(() => ({ message: 'Network error' }));
+
+    if (!response.ok) {
+      throw new Error(result.message || 'Login failed');
+    }
+
+    return result;
+  },
+};
+
 // Products API
 export const productsAPI = {
   getAll: (params?: {

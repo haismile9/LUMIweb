@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '../../store/hooks';
 import { setCredentials } from '../../store/slices/authSlice';
 import { LoginFormValues, LoginResponse } from '../../types/auth';
+import { authAPI } from '../../lib/api';
 
 const { Title, Text } = Typography;
 
@@ -19,17 +20,7 @@ export default function LoginAnt() {
     setLoading(true);
 
     try {
-      const response = await fetch('http://127.0.0.1:5002/api/auth/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-
-      const data: LoginResponse = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Login failed');
-      }
+      const data = (await authAPI.login(values)) as LoginResponse;
 
       // Dispatch credentials to Redux
       dispatch(
