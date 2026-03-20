@@ -1,34 +1,35 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type ReactNode, lazy, Suspense } from 'react';
 import { useAppSelector, useAppDispatch } from './store/hooks';
 import { logout } from './store/slices/authSlice';
 import { isTokenExpired, getTokenRemainingTime } from './lib/jwt';
 import { toast } from 'sonner';
 import DashboardLayout from './layouts/DashboardLayout';
-import LoginAnt from './pages/login/LoginAnt';
-import DashboardAnt from './pages/dashboard/DashboardAnt';
-import ProductsListAnt from './pages/products/ProductsListAnt';
-import ProductCreateAnt from './pages/products/ProductCreateAnt';
-import ProductEditAnt from './pages/products/ProductEditAnt';
-import CategoriesListAnt from './pages/categories/CategoriesListAnt';
-import CategoryCreateAnt from './pages/categories/CategoryCreateAnt';
-import CategoryEditAnt from './pages/categories/CategoryEditAnt';
-import CollectionsListAnt from './pages/collections/CollectionsListAnt';
-import CollectionCreateAnt from './pages/collections/CollectionCreateAnt';
-import CollectionEditAnt from './pages/collections/CollectionEditAnt';
-import OrdersListAnt from './pages/orders/OrdersListAnt';
-import OrderDetailAnt from './pages/orders/OrderDetailAnt';
-import UsersListAnt from './pages/users/UsersListAnt';
-import UserDetailAnt from './pages/users/UserDetailAnt';
-import ReviewsListAnt from './pages/reviews/ReviewsListAnt';
-import PagesListAnt from './pages/cms/PagesListAnt';
-import PageCreateAnt from './pages/cms/PageCreateAnt';
-import PageEditAnt from './pages/cms/PageEditAnt';
-import CouponsListAnt from './pages/coupons/CouponsListAnt';
-import CouponFormAnt from './pages/coupons/CouponFormAnt';
-import ShippingMethodsListAnt from './pages/shipping/ShippingMethodsListAnt';
-import ShippingMethodFormAnt from './pages/shipping/ShippingMethodFormAnt';
-import SettingsAnt from './pages/setting/SettingsAnt';
+
+const LoginAnt = lazy(() => import('./pages/login/LoginAnt'));
+const DashboardAnt = lazy(() => import('./pages/dashboard/DashboardAnt'));
+const ProductsListAnt = lazy(() => import('./pages/products/ProductsListAnt'));
+const ProductCreateAnt = lazy(() => import('./pages/products/ProductCreateAnt'));
+const ProductEditAnt = lazy(() => import('./pages/products/ProductEditAnt'));
+const CategoriesListAnt = lazy(() => import('./pages/categories/CategoriesListAnt'));
+const CategoryCreateAnt = lazy(() => import('./pages/categories/CategoryCreateAnt'));
+const CategoryEditAnt = lazy(() => import('./pages/categories/CategoryEditAnt'));
+const CollectionsListAnt = lazy(() => import('./pages/collections/CollectionsListAnt'));
+const CollectionCreateAnt = lazy(() => import('./pages/collections/CollectionCreateAnt'));
+const CollectionEditAnt = lazy(() => import('./pages/collections/CollectionEditAnt'));
+const OrdersListAnt = lazy(() => import('./pages/orders/OrdersListAnt'));
+const OrderDetailAnt = lazy(() => import('./pages/orders/OrderDetailAnt'));
+const UsersListAnt = lazy(() => import('./pages/users/UsersListAnt'));
+const UserDetailAnt = lazy(() => import('./pages/users/UserDetailAnt'));
+const ReviewsListAnt = lazy(() => import('./pages/reviews/ReviewsListAnt'));
+const PagesListAnt = lazy(() => import('./pages/cms/PagesListAnt'));
+const PageCreateAnt = lazy(() => import('./pages/cms/PageCreateAnt'));
+const PageEditAnt = lazy(() => import('./pages/cms/PageEditAnt'));
+const CouponsListAnt = lazy(() => import('./pages/coupons/CouponsListAnt'));
+const CouponFormAnt = lazy(() => import('./pages/coupons/CouponFormAnt'));
+const ShippingMethodsListAnt = lazy(() => import('./pages/shipping/ShippingMethodsListAnt'));
+const ShippingMethodFormAnt = lazy(() => import('./pages/shipping/ShippingMethodFormAnt'));
+const SettingsAnt = lazy(() => import('./pages/setting/SettingsAnt'));
 
 // Protected route wrapper
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -40,6 +41,14 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   }
 
   return <>{children}</>;
+}
+
+function RouteLoader({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<div className="p-6">Đang tải trang...</div>}>
+      {children}
+    </Suspense>
+  );
 }
 
 function App() {
@@ -91,13 +100,22 @@ function App() {
 
   return (
     <Routes>
-      <Route path="/login" element={<LoginAnt />} />
+      <Route
+        path="/login"
+        element={
+          <RouteLoader>
+            <LoginAnt />
+          </RouteLoader>
+        }
+      />
       <Route
         path="/"
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <DashboardAnt />
+              <RouteLoader>
+                <DashboardAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -107,7 +125,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <ProductsListAnt />
+              <RouteLoader>
+                <ProductsListAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -117,7 +137,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <ProductCreateAnt />
+              <RouteLoader>
+                <ProductCreateAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -127,7 +149,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <ProductEditAnt />
+              <RouteLoader>
+                <ProductEditAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -137,7 +161,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <CategoriesListAnt />
+              <RouteLoader>
+                <CategoriesListAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -147,7 +173,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <CategoryCreateAnt />
+              <RouteLoader>
+                <CategoryCreateAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -157,7 +185,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <CategoryEditAnt />
+              <RouteLoader>
+                <CategoryEditAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -167,7 +197,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <CollectionsListAnt />
+              <RouteLoader>
+                <CollectionsListAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -177,7 +209,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <CollectionCreateAnt />
+              <RouteLoader>
+                <CollectionCreateAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -187,7 +221,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <CollectionEditAnt />
+              <RouteLoader>
+                <CollectionEditAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -197,7 +233,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <OrdersListAnt />
+              <RouteLoader>
+                <OrdersListAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -207,7 +245,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <OrderDetailAnt />
+              <RouteLoader>
+                <OrderDetailAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -217,7 +257,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <UsersListAnt />
+              <RouteLoader>
+                <UsersListAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -227,7 +269,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <UserDetailAnt />
+              <RouteLoader>
+                <UserDetailAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -237,7 +281,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <ReviewsListAnt />
+              <RouteLoader>
+                <ReviewsListAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -247,7 +293,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <CouponsListAnt />
+              <RouteLoader>
+                <CouponsListAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -257,7 +305,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <CouponFormAnt />
+              <RouteLoader>
+                <CouponFormAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -267,7 +317,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <CouponFormAnt />
+              <RouteLoader>
+                <CouponFormAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -277,7 +329,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <ShippingMethodsListAnt />
+              <RouteLoader>
+                <ShippingMethodsListAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -287,7 +341,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <ShippingMethodFormAnt />
+              <RouteLoader>
+                <ShippingMethodFormAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -297,7 +353,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <ShippingMethodFormAnt />
+              <RouteLoader>
+                <ShippingMethodFormAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -307,7 +365,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <PagesListAnt />
+              <RouteLoader>
+                <PagesListAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -317,7 +377,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <PageCreateAnt />
+              <RouteLoader>
+                <PageCreateAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -327,7 +389,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <PageEditAnt />
+              <RouteLoader>
+                <PageEditAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -337,7 +401,9 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardLayout>
-              <SettingsAnt />
+              <RouteLoader>
+                <SettingsAnt />
+              </RouteLoader>
             </DashboardLayout>
           </ProtectedRoute>
         }
