@@ -4,7 +4,7 @@ import { UserOutlined, LockOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '../../store/hooks';
 import { setCredentials } from '../../store/slices/authSlice';
-import { LoginFormValues, LoginResponse, SetCredentialsPayload } from '../../types/auth';
+import { LoginFormValues, LoginResponse } from '../../types/auth';
 
 const { Title, Text } = Typography;
 

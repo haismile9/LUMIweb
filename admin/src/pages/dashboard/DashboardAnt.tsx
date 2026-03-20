@@ -29,8 +29,6 @@ import {
   CalendarOutlined,
 } from '@ant-design/icons';
 import {
-  LineChart,
-  Line,
   BarChart,
   Bar,
   XAxis,

@@ -11,7 +11,6 @@ import {
   Space,
   Modal,
   message,
-  Divider,
   Avatar,
   Timeline,
   Typography,
@@ -28,7 +27,6 @@ import {
   CalendarOutlined,
   PhoneOutlined,
   MailOutlined,
-  EnvironmentOutlined,
   LogoutOutlined,
 } from '@ant-design/icons';
 import { usersAPI } from '@/lib/api';

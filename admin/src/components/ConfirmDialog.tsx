@@ -1,13 +1,4 @@
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from './ui/alert-dialog';
+import { Button, Modal } from 'antd';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -33,34 +24,28 @@ export function ConfirmDialog({
   isLoading = false,
 }: ConfirmDialogProps) {
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="max-w-md">
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription asChild>
-            <div className="text-sm">
-              {description}
-            </div>
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isLoading}>{cancelText}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={(e: React.MouseEvent) => {
-              e.preventDefault();
-              onConfirm();
-            }}
-            disabled={isLoading}
-            className={
-              variant === 'danger'
-                ? 'bg-red-600 hover:bg-red-700 focus:ring-red-600'
-                : ''
-            }
-          >
-            {isLoading ? 'Đang xử lý...' : confirmText}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <Modal
+      open={open}
+      onCancel={() => onOpenChange(false)}
+      footer={[
+        <Button key="cancel" onClick={() => onOpenChange(false)} disabled={isLoading}>
+          {cancelText}
+        </Button>,
+        <Button
+          key="confirm"
+          type="primary"
+          danger={variant === 'danger'}
+          loading={isLoading}
+          onClick={onConfirm}
+        >
+          {isLoading ? 'Đang xử lý...' : confirmText}
+        </Button>,
+      ]}
+      title={title}
+      width={480}
+      destroyOnClose
+    >
+      <div className="text-sm">{description}</div>
+    </Modal>
   );
 }
