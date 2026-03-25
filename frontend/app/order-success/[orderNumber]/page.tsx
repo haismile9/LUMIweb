@@ -123,7 +123,6 @@ export default function OrderSuccessPage({
               <p className="font-semibold">
                 {order.paymentMethod === 'cod' && 'Thanh toán khi nhận hàng (COD)'}
                 {order.paymentMethod === 'momo' && 'Ví điện tử MoMo'}
-                {order.paymentMethod === 'bank' && 'Chuyển khoản ngân hàng'}
               </p>
             </div>
           </div>

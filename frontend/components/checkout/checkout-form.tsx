@@ -275,7 +275,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
       // Store email in sessionStorage for order verification
       sessionStorage.setItem('orderEmail', formData.email);
 
-      // Handle payment redirects for VNPay/MoMo
+      // Handle payment redirects for VNPay/MoMo/SePay
       if (formData.paymentMethod === 'vnpay') {
         try {
           const paymentResponse = await backendAPI.createVNPayPayment({
@@ -317,6 +317,39 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
         } catch (paymentErr: any) {
           console.error('MoMo payment error:', paymentErr);
           toast.error('Lỗi tạo thanh toán MoMo. Đơn hàng đã được tạo, vui lòng thanh toán sau.');
+          router.replace(`/order-success/${order.orderNumber}`);
+          return;
+        }
+      }
+
+      if (formData.paymentMethod === 'sepay') {
+        try {
+          const paymentResponse = await backendAPI.createSePayPayment({
+            orderId: order.id,
+          });
+
+          if (paymentResponse.success && paymentResponse.checkoutURL && paymentResponse.fields) {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = paymentResponse.checkoutURL;
+
+            Object.entries(paymentResponse.fields).forEach(([name, value]) => {
+              const input = document.createElement('input');
+              input.type = 'hidden';
+              input.name = name;
+              input.value = String(value ?? '');
+              form.appendChild(input);
+            });
+
+            document.body.appendChild(form);
+            form.submit();
+            return;
+          }
+
+          throw new Error('Khong the tao phien thanh toan SePay');
+        } catch (paymentErr: any) {
+          console.error('SePay payment error:', paymentErr);
+          toast.error('Loi tao thanh toan SePay. Don hang da duoc tao, vui long thanh toan sau.');
           router.replace(`/order-success/${order.orderNumber}`);
           return;
         }
@@ -770,20 +803,22 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                   <input
                     type="radio"
                     name="paymentMethod"
-                    value="bank"
-                    checked={formData.paymentMethod === 'bank'}
+                    value="sepay"
+                    checked={formData.paymentMethod === 'sepay'}
                     onChange={(e) => handlePaymentMethodChange(e.target.value)}
                     className="mt-1"
                   />
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">🏦 Chuyển khoản ngân hàng</span>
+                      <span className="font-medium">SePay</span>
                     </div>
                     <p className="text-sm text-gray-600 mt-1">
-                      Chuyển khoản trực tiếp vào tài khoản ngân hàng. Đơn hàng sẽ được xử lý sau khi xác nhận thanh toán.
+                      Thanh toan chuyen khoan ngan hang qua cong SePay.
                     </p>
                   </div>
                 </label>
+
+      
               </div>
 
               <div className="mt-6 pt-6 border-t">
@@ -792,7 +827,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                   disabled={isSubmitting || !selectedShippingMethod}
                   className="w-full rounded-md bg-black px-6 py-3 text-white font-medium hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
                 >
-                  {isSubmitting ? 'Đang xử lý...' : formData.paymentMethod === 'vnpay' || formData.paymentMethod === 'momo' ? 'Đặt hàng & Thanh toán' : 'Đặt hàng'}
+                  {isSubmitting ? 'Đang xử lý...' : formData.paymentMethod === 'vnpay' || formData.paymentMethod === 'momo' || formData.paymentMethod === 'sepay' ? 'Đặt hàng & Thanh toán' : 'Đặt hàng'}
                 </button>
                 <p className="mt-4 text-center text-sm text-gray-600">
                   Bằng việc đặt hàng, bạn đồng ý với{' '}

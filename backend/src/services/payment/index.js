@@ -5,12 +5,12 @@
 
 import VNPayService from './vnpay.service.js';
 import MoMoService from './momo.service.js';
-// import SepayService from './sepay.service.js'; // Thêm sau
+import SepayService from './sepayService.js';
 
 const PAYMENT_PROVIDERS = {
     VNPAY: VNPayService,
     MOMO: MoMoService,
-    // SEPAY: SepayService,
+    SEPAY: SepayService,
 };
 
 /**

@@ -181,6 +181,13 @@ export const getPaymentMethods = (req, res) => {
             enabled: isPaymentMethodAvailable('MOMO'),
         },
         {
+            code: 'SEPAY',
+            name: 'SePay',
+            description: 'Thanh toán chuyển khoản ngân hàng qua SePay',
+            icon: 'sepay',
+            enabled: isPaymentMethodAvailable('SEPAY'),
+        },
+        {
             code: 'BANK_TRANSFER',
             name: 'Chuyển khoản ngân hàng',
             description: 'Chuyển khoản trực tiếp vào tài khoản ngân hàng',

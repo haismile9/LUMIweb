@@ -380,7 +380,7 @@ export const backendAPI = {
     }>('/payments/methods');
   },
 
-  // VNPay Payment
+  // VNPay Payment (unified payment endpoint)
   async createVNPayPayment(params: {
     orderId: string;
     amount: number;
@@ -392,14 +392,18 @@ export const backendAPI = {
     return backendFetch<{
       success: boolean;
       paymentUrl: string;
-      orderId: string;
-    }>('/payments/vnpay/create', {
+    }>('/payments/create', {
       method: 'POST',
-      body: JSON.stringify(params),
+      body: JSON.stringify({
+        orderId: params.orderId,
+        method: 'VNPAY',
+        bankCode: params.bankCode,
+        locale: params.locale,
+      }),
     });
   },
 
-  // MoMo Payment
+  // MoMo Payment (unified payment endpoint)
   async createMoMoPayment(params: {
     orderId: string;
     amount: number;
@@ -410,11 +414,32 @@ export const backendAPI = {
     return backendFetch<{
       success: boolean;
       payUrl: string;
-      orderId: string;
-      requestId: string;
-    }>('/payments/momo/create', {
+      deeplink?: string;
+      qrCodeUrl?: string;
+    }>('/payments/create', {
       method: 'POST',
-      body: JSON.stringify(params),
+      body: JSON.stringify({
+        orderId: params.orderId,
+        method: 'MOMO',
+        requestType: 'captureWallet',
+      }),
+    });
+  },
+
+  // SePay Payment (unified payment endpoint)
+  async createSePayPayment(params: {
+    orderId: string;
+  }) {
+    return backendFetch<{
+      success: boolean;
+      checkoutURL: string;
+      fields: Record<string, string>;
+    }>('/payments/create', {
+      method: 'POST',
+      body: JSON.stringify({
+        orderId: params.orderId,
+        method: 'SEPAY',
+      }),
     });
   },
 };

@@ -27,6 +27,13 @@ const momoSchema = Joi.object({
     MOMO_IPN_URL: Joi.string().uri().required().description('MoMo IPN URL'),
 });
 
+const sepaySchema = Joi.object({
+    SEPAY_ENV: Joi.string().valid('sandbox', 'production').default('sandbox'),
+    SEPAY_MERCHANT_ID: Joi.string().required().description('SePay Merchant ID'),
+    SEPAY_SECRET_KEY: Joi.string().required().min(8).description('SePay Secret Key'),
+    SEPAY_WEBHOOK_API_KEY: Joi.string().allow('').description('SePay Webhook API Key (optional)'),
+});
+
 // ===========================================
 // EMAIL CONFIG SCHEMA
 // ===========================================
@@ -114,6 +121,21 @@ export const validatePaymentConfig = () => {
         const { error } = momoSchema.validate(momoConfig, { abortEarly: false });
         if (error) {
             errors.push(...error.details.map(d => `MoMo: ${d.message}`));
+        }
+    }
+
+    // Check if SePay is configured
+    if (process.env.SEPAY_MERCHANT_ID || process.env.MERCHANT_ID) {
+        const sepayConfig = {
+            SEPAY_ENV: process.env.SEPAY_ENV,
+            SEPAY_MERCHANT_ID: process.env.SEPAY_MERCHANT_ID || process.env.MERCHANT_ID,
+            SEPAY_SECRET_KEY: process.env.SEPAY_SECRET_KEY || process.env.SECRET_KEY,
+            SEPAY_WEBHOOK_API_KEY: process.env.SEPAY_WEBHOOK_API_KEY || process.env.SEPAY_API_KEY,
+        };
+
+        const { error } = sepaySchema.validate(sepayConfig, { abortEarly: false });
+        if (error) {
+            errors.push(...error.details.map(d => `SePay: ${d.message}`));
         }
     }
 
@@ -259,6 +281,26 @@ export const getMoMoConfig = () => {
 };
 
 /**
+ * Get validated SePay config
+ * Throws error if not configured
+ */
+export const getSePayConfig = () => {
+    const merchantId = process.env.SEPAY_MERCHANT_ID || process.env.MERCHANT_ID;
+    const secretKey = process.env.SEPAY_SECRET_KEY || process.env.SECRET_KEY;
+
+    if (!merchantId || !secretKey) {
+        throw new Error('SePay is not configured. Please set SEPAY_MERCHANT_ID and SEPAY_SECRET_KEY in environment.');
+    }
+
+    return {
+        env: process.env.SEPAY_ENV === 'production' ? 'production' : 'sandbox',
+        merchantId,
+        secretKey,
+        webhookApiKey: process.env.SEPAY_WEBHOOK_API_KEY || process.env.SEPAY_API_KEY || null,
+    };
+};
+
+/**
  * Check if payment method is available
  */
 export const isPaymentMethodAvailable = (method) => {
@@ -267,6 +309,8 @@ export const isPaymentMethodAvailable = (method) => {
             return !!process.env.VNPAY_TMN_CODE && !!process.env.VNPAY_HASH_SECRET;
         case 'MOMO':
             return !!process.env.MOMO_PARTNER_CODE && !!process.env.MOMO_SECRET_KEY;
+        case 'SEPAY':
+            return !!(process.env.SEPAY_MERCHANT_ID || process.env.MERCHANT_ID) && !!(process.env.SEPAY_SECRET_KEY || process.env.SECRET_KEY);
         case 'COD':
         case 'BANK_TRANSFER':
             return true;
