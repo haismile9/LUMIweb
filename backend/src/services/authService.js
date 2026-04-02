@@ -214,29 +214,49 @@ export const verifyUserEmail = async (token) => {
   const userId = await redis.get(`emailVerification:${token}`);
 
   if (!userId) {
-    // Nếu không thấy, có thể là token sai hoặc đã hết hạn (Redis tự xóa)
     throw createServiceError("INVALID_TOKEN", "Link xác thực không hợp lệ hoặc đã hết hạn");
   }
 
-  // 2. Tìm User để đảm bảo User vẫn tồn tại
+  // Tìm User để đảm bảo User vẫn tồn tại
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) {
     throw createServiceError("NOT_FOUND", "Người dùng không còn tồn tại trên hệ thống");
   }
 
-  // 3. Thực hiện cập nhật trong Database
-  await prisma.user.update({
+  // Cập nhật user: set emailVerified và status = ACTIVE
+  const updatedUser = await prisma.user.update({
     where: { id: user.id },
     data: {
       emailVerified: new Date(),
       status: "ACTIVE",
     },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      status: true,
+    },
   });
 
-  // 4. QUAN TRỌNG: Xóa token khỏi Redis ngay sau khi dùng xong
+  // Xóa token khỏi Redis
   await redis.del(`emailVerification:${token}`);
 
-  return { message: "Email đã được xác thực thành công. Bạn có thể bắt đầu mua sắm!" };
+  // Auto-login: Generate tokens sau khi verify thành công
+  const { accessToken, refreshToken, expiresIn } = await generateTokenPair(updatedUser, {
+    userAgent: "Unknown",
+    ipAddress: "Unknown",
+  });
+
+  await storeRefreshToken(updatedUser.id, refreshToken);
+
+  return {
+    message: "Email đã được xác thực thành công. Tự động đăng nhập...",
+    accessToken,
+    refreshToken,
+    expiresIn,
+    user: updatedUser,
+  };
 };
 
 
