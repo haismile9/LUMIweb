@@ -1,0 +1,467 @@
+import prisma from "../config/db.js";
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
+import { sendPasswordResetEmail, sendVerificationEmail } from "./emailService.js";
+import {
+  generateTokenPair,
+  verifyRefreshToken,
+  validateRefreshToken,
+  storeRefreshToken,
+} from "./jwtService.js";
+import { createServiceError } from "./serviceError.js";
+import getRedisClient from "../config/redis.js";
+
+
+const generateResetToken = () => crypto.randomBytes(32).toString("hex");
+
+export const registerUser = async ({ name, email, password, userAgent, ipAddress }) => {
+  if (!email || !password) {
+    throw createServiceError("VALIDATION_ERROR", "Vui lòng cung cấp email và password");
+  }
+
+  if (password.length < 6) {
+    throw createServiceError("VALIDATION_ERROR", "Password phải có ít nhất 6 ký tự");
+  }
+
+  const existingUser = await prisma.user.findUnique({ where: { email } });
+  if (existingUser) {
+    throw createServiceError("CONFLICT", "Email đã được sử dụng");
+  }
+
+  const hashedPassword = await bcrypt.hash(password, 10);
+  const user = await prisma.user.create({
+    data: {
+      email,
+      name: name || null,
+      password: hashedPassword,
+      role: "CUSTOMER",
+      status: "INACTIVE",
+      emailVerified: null,
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      status: true,
+      createdAt: true,
+    },
+  });
+
+  const verificationEmailResult = await sendUserVerificationEmail(user.id);
+
+  return {
+    message: "Đăng ký thành công. Vui lòng kiểm tra email để xác thực tài khoản.",
+    user,
+    verificationRequired: true,
+    ...(process.env.NODE_ENV === "development" && verificationEmailResult.verificationToken
+      ? { verificationToken: verificationEmailResult.verificationToken }
+      : {}),
+  };
+};
+
+export const loginUser = async ({ email, password, userAgent, ipAddress }) => {
+  if (!email || !password) {
+    throw createServiceError("VALIDATION_ERROR", "Vui lòng điền email và password");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      password: true,
+      role: true,
+      status: true,
+      emailVerified: true,
+    },
+  });
+
+  if (!user) {
+    throw createServiceError("INVALID_CREDENTIALS", "Email hoặc password không đúng");
+  }
+
+  if (user.status === "INACTIVE") {
+    throw createServiceError("FORBIDDEN", "Tài khoản đã bị vô hiệu hóa");
+  }
+
+  if (user.status === "SUSPENDED") {
+    throw createServiceError("FORBIDDEN", "Tài khoản đã bị tạm khóa");
+  }
+
+  if (!user.emailVerified) {
+    throw createServiceError("FORBIDDEN", "Vui lòng xác thực email trước khi đăng nhập");
+  }
+
+  const isPasswordValid = await bcrypt.compare(password, user.password);
+  if (!isPasswordValid) {
+    throw createServiceError("INVALID_CREDENTIALS", "Email hoặc password không đúng");
+  }
+
+  const { accessToken, refreshToken, expiresIn } = await generateTokenPair(user, {
+    userAgent: userAgent || "Unknown",
+    ipAddress: ipAddress || "Unknown",
+  });
+
+  await storeRefreshToken(user.id, refreshToken);
+
+  const { password: _password, ...userWithoutPassword } = user;
+
+  return {
+    message: "Đăng nhập thành công",
+    accessToken,
+    refreshToken,
+    expiresIn,
+    user: userWithoutPassword,
+  };
+};
+
+export const getCurrentUser = async (userId) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      phone: true,
+      avatar: true,
+      role: true,
+      status: true,
+      emailVerified: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  if (!user) {
+    throw createServiceError("NOT_FOUND", "Không tìm thấy user");
+  }
+
+  return user;
+};
+
+export const logoutUser = async (userId, token) => {
+  if (token) {
+    await prisma.session.deleteMany({
+      where: {
+        userId,
+        token,
+      },
+    });
+  }
+
+  return { message: "Đăng xuất thành công" };
+};
+
+
+
+export const sendUserVerificationEmail = async (userId) => {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw createServiceError("NOT_FOUND", "Không tìm thấy user");
+  }
+
+  if (user.emailVerified) {
+    throw createServiceError("VALIDATION_ERROR", "Email đã được xác thực");
+  }
+
+  const verificationToken = generateResetToken();
+  const redis = await getRedisClient();
+
+  try {
+    await redis.setEx(`emailVerification:${verificationToken}`, 3600, String(userId));
+  } catch (redisError) {
+    console.error("❌ Redis error:", redisError.message);
+    throw createServiceError("SERVER_ERROR", "Lỗi Redis: " + redisError.message);
+  }
+
+  try {
+    await sendVerificationEmail(user.email, verificationToken);
+  } catch (emailError) {
+    console.error("Lỗi khi gửi email:", emailError);
+  }
+
+  return {
+    message: "Email xác thực đã được gửi",
+    ...(process.env.NODE_ENV === "development" && { verificationToken }),
+  };
+};
+
+export const resendUserVerificationEmail = async ({ userId, email }) => {
+  if (userId) {
+    return sendUserVerificationEmail(userId);
+  }
+
+  if (!email) {
+    throw createServiceError("VALIDATION_ERROR", "Vui lòng cung cấp email hoặc đăng nhập để gửi lại email xác thực");
+  }
+
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) {
+    throw createServiceError("NOT_FOUND", "Không tìm thấy user");
+  }
+
+  return sendUserVerificationEmail(user.id);
+};
+
+export const verifyUserEmail = async (token) => {
+  if (!token) {
+    throw createServiceError("VALIDATION_ERROR", "Token là bắt buộc");
+  }
+
+  const redis = await getRedisClient();
+  const userId = await redis.get(`emailVerification:${token}`);
+
+  if (!userId) {
+    // Nếu không thấy, có thể là token sai hoặc đã hết hạn (Redis tự xóa)
+    throw createServiceError("INVALID_TOKEN", "Link xác thực không hợp lệ hoặc đã hết hạn");
+  }
+
+  // 2. Tìm User để đảm bảo User vẫn tồn tại
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw createServiceError("NOT_FOUND", "Người dùng không còn tồn tại trên hệ thống");
+  }
+
+  // 3. Thực hiện cập nhật trong Database
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      emailVerified: new Date(),
+      status: "ACTIVE",
+    },
+  });
+
+  // 4. QUAN TRỌNG: Xóa token khỏi Redis ngay sau khi dùng xong
+  await redis.del(`emailVerification:${token}`);
+
+  return { message: "Email đã được xác thực thành công. Bạn có thể bắt đầu mua sắm!" };
+};
+
+
+
+
+export const updateUserProfile = async ({
+  userId,
+  currentEmail,
+  currentName,
+  currentPhone,
+  name,
+  email,
+  phone,
+}) => {
+  const isEmailChanged = email && email !== currentEmail;
+
+  if (email && email !== currentEmail) {
+    const existingUser = await prisma.user.findUnique({ where: { email } });
+    if (existingUser) {
+      throw createServiceError("CONFLICT", "Email đã được sử dụng");
+    }
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      name: name || currentName,
+      email: email || currentEmail,
+      phone: phone !== undefined ? phone : currentPhone,
+      ...(isEmailChanged && {
+        emailVerified: null,
+        status: "INACTIVE",
+      }),
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      phone: true,
+      role: true,
+      status: true,
+      emailVerified: true,
+    },
+  });
+
+  if (isEmailChanged) {
+    try {
+      await sendUserVerificationEmail(userId);
+    } catch (emailError) {
+      console.error("Lỗi khi gửi email xác thực sau cập nhật email:", emailError);
+    }
+  }
+
+  return {
+    message: "Cập nhật thông tin thành công",
+    user: updatedUser,
+    ...(isEmailChanged && { verificationRequired: true }),
+  };
+};
+
+export const changeUserPassword = async ({ userId, currentPassword, newPassword }) => {
+  if (!currentPassword || !newPassword) {
+    throw createServiceError(
+      "VALIDATION_ERROR",
+      "Vui lòng cung cấp mật khẩu hiện tại và mật khẩu mới"
+    );
+  }
+
+  if (newPassword.length < 6) {
+    throw createServiceError("VALIDATION_ERROR", "Mật khẩu mới phải có ít nhất 6 ký tự");
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const isMatch = await bcrypt.compare(currentPassword, user.password);
+
+  if (!isMatch) {
+    throw createServiceError("INVALID_CREDENTIALS", "Mật khẩu hiện tại không đúng");
+  }
+
+  const hashedPassword = await bcrypt.hash(newPassword, 10);
+  await prisma.user.update({
+    where: { id: userId },
+    data: { password: hashedPassword },
+  });
+
+  return { message: "Đổi mật khẩu thành công" };
+};
+
+export const forgotUserPassword = async (email) => {
+  if (!email) {
+    throw createServiceError("VALIDATION_ERROR", "Vui lòng cung cấp email");
+  }
+
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) {
+    return { message: "Nếu email tồn tại, chúng tôi đã gửi link reset password" };
+  }
+
+  const resetToken = generateResetToken();
+  const resetTokenExpiry = new Date(Date.now() + 3600);
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      resetToken,
+      resetTokenExpiry,
+    },
+  });
+
+  try {
+    await sendPasswordResetEmail(email, resetToken);
+  } catch (emailError) {
+    console.error("Lỗi khi gửi email:", emailError);
+  }
+
+  return {
+    message: "Nếu email tồn tại, chúng tôi đã gửi link reset password",
+    ...(process.env.NODE_ENV === "development" && { resetToken }),
+  };
+};
+
+export const resetUserPassword = async ({ token, newPassword }) => {
+  if (!token || !newPassword) {
+    throw createServiceError("VALIDATION_ERROR", "Token và password mới là bắt buộc");
+  }
+
+  if (newPassword.length < 6) {
+    throw createServiceError("VALIDATION_ERROR", "Password phải có ít nhất 6 ký tự");
+  }
+
+
+  const user = await prisma.user.findFirst({
+    where: {
+      resetTokenExpiry: { gte: new Date() },
+    },
+  });
+
+  if (!user) {
+    throw createServiceError("INVALID_TOKEN", "Token không hợp lệ hoặc đã hết hạn");
+  }
+
+  const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      password: hashedPassword,
+
+    },
+  });
+
+  return { message: "Password đã được cập nhật thành công" };
+};
+
+
+
+// Token và session management có thể được mở rộng thêm các chức năng như:
+// - Revoke all sessions (logout tất cả thiết bị)
+// - Get active sessions (danh sách các thiết bị đang đăng nhập)
+// - Refresh token (làm mới access token bằng refresh token)
+// - Middleware kiểm tra quyền truy cập dựa trên role và status của user
+export const refreshUserToken = async (token) => {
+  if (!token) {
+    throw createServiceError("VALIDATION_ERROR", "Refresh token là bắt buộc");
+  }
+
+  let decoded;
+  try {
+    decoded = verifyRefreshToken(token);
+  } catch {
+    throw createServiceError("INVALID_TOKEN", "Refresh token không hợp lệ");
+  }
+
+  const isValid = await validateRefreshToken(token);
+  if (!isValid) {
+    throw createServiceError("INVALID_TOKEN", "Refresh token đã bị thu hồi hoặc không tồn tại");
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: decoded.id } });
+  if (!user || user.status !== "ACTIVE") {
+    throw createServiceError("FORBIDDEN", "User không hợp lệ hoặc đã bị vô hiệu hóa");
+  }
+
+  const { generateAccessToken } = await import("./jwtService.js");
+  const accessToken = generateAccessToken(user);
+
+  return {
+    accessToken,
+    expiresIn: 900,
+    message: "Làm mới token thành công",
+  };
+};
+
+export const getUserSessions = async (userId) => {
+  const sessions = await prisma.session.findMany({
+    where: {
+      userId,
+      expiresAt: { gte: new Date() },
+    },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      userAgent: true,
+      ipAddress: true,
+      createdAt: true,
+      expiresAt: true,
+    },
+  });
+
+  return { data: sessions };
+};
+
+export const revokeUserSession = async ({ sessionId, userId }) => {
+  const session = await prisma.session.findFirst({
+    where: {
+      id: sessionId,
+      userId,
+    },
+  });
+
+  if (!session) {
+    throw createServiceError("NOT_FOUND", "Không tìm thấy session");
+  }
+
+  await prisma.session.delete({ where: { id: sessionId } });
+
+  return { message: "Session đã được thu hồi" };
+};

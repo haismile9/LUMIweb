@@ -40,7 +40,7 @@ router.post("/refresh", refreshToken);
 // ============================================================================
 router.get("/me", protect, getMe);
 router.post("/logout", protect, logout);
-router.post("/resend-verification", protect, resendVerification);
+router.post("/resend-verification", resendVerification);
 router.get("/sessions", protect, getSessions);
 router.delete("/sessions/:id", protect, revokeSession);
 router.put("/profile", protect, updateProfile);

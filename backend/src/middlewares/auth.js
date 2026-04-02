@@ -87,6 +87,7 @@ export const protect = async (req, res, next) => {
                 name: true,
                 role: true,
                 status: true,
+                emailVerified: true,
             }
         });
 
@@ -100,6 +101,12 @@ export const protect = async (req, res, next) => {
         if (user.status !== 'ACTIVE') {
             return res.status(403).json({ 
                 message: 'Tài khoản đã bị khóa hoặc vô hiệu hóa' 
+            });
+        }
+
+        if (!user.emailVerified) {
+            return res.status(403).json({
+                message: 'Vui lòng xác thực email trước khi tiếp tục'
             });
         }
 
@@ -174,6 +181,7 @@ export const protectAdmin = async (req, res, next) => {
                 name: true,
                 role: true,
                 status: true,
+                emailVerified: true,
             }
         });
 
