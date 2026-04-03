@@ -8,8 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-
-const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:5002/api';
+import { authApi } from '@/lib/api-client';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -48,30 +47,18 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const response = await fetch(`${BACKEND_API_URL}/auth/register`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: formData.name,
-          email: formData.email,
-          password: formData.password,
-        }),
+      const data: any = await authApi.register({
+        name: formData.name,
+        email: formData.email,
+        password: formData.password,
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Registration failed');
+      // Registration now requires email verification before login.
+      if (data?.verificationToken) {
+        router.push(`/verify-email?token=${data.verificationToken}`);
+      } else {
+        router.push('/login');
       }
-
-      // Store token in localStorage
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
-
-      // Redirect to home page
-      router.push('/');
       router.refresh();
     } catch (err: any) {
       setError(err.message || 'An error occurred during registration');

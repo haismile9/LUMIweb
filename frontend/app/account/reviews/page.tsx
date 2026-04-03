@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Star, Package } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { apiFetch } from '@/lib/api-client';
 
 interface Review {
   id: string;
@@ -47,11 +48,7 @@ export default function ReviewsPage() {
     setLoading(true);
 
     try {
-      const response = await fetch(`http://127.0.0.1:5002/api/reviews/me?page=${page}&limit=${limit}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
+      const response = await apiFetch(`/reviews/me?page=${page}&limit=${limit}`);
 
       if (!response.ok) {
         throw new Error('Failed to fetch reviews');
