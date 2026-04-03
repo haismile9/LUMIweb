@@ -3,6 +3,17 @@
 import { API_BASE_URL } from './config';
 
 const BACKEND_API_URL = API_BASE_URL;
+const isDevelopment = process.env.NODE_ENV !== 'production';
+
+function logBackendWarning(message: string, ...args: unknown[]) {
+  if (isDevelopment) {
+    console.warn(message, ...args);
+  }
+}
+
+function logBackendError(message: string, ...args: unknown[]) {
+  console.error(message, ...args);
+}
 
 // Helper to get auth token from Redux store (in-memory, faster and more reliable)
 const getToken = () => {
@@ -15,7 +26,6 @@ const getToken = () => {
         if (parsed.auth) {
           const authState = JSON.parse(parsed.auth);
           if (authState.token) {
-            console.log('✅ [getToken] Token found in Redux persist:', authState.token.substring(0, 20) + '...');
             return authState.token;
           }
         }
@@ -24,14 +34,11 @@ const getToken = () => {
       // Fallback: direct localStorage token (for backward compatibility)
       const directToken = localStorage.getItem('token');
       if (directToken) {
-        console.log('✅ [getToken] Token found in direct localStorage');
         return directToken;
       }
-
-      console.log('⚠️  [getToken] No token found in any storage');
       return null;
     } catch (error) {
-      console.error('❌ [getToken] Error getting token:', error);
+      logBackendError('❌ [getToken] Error getting token:', error);
       return null;
     }
   }
@@ -55,9 +62,8 @@ async function backendFetch<T>(
 
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
-      console.log('🔐 [backendAPI] Authenticated request to:', endpoint);
     } else if (requiresAuth) {
-      console.warn('⚠️  [backendAPI] Auth required but no token found for:', endpoint);
+      logBackendWarning('⚠️  [backendAPI] Auth required but no token found for:', endpoint);
     }
     // Removed warning for public endpoints to reduce noise
     
@@ -69,14 +75,14 @@ async function backendFetch<T>(
 
     if (!response.ok) {
       const errorBody = await response.text();
-      console.error(`Backend API HTTP error! Status: ${response.status}, Body: ${errorBody}`);
+      logBackendError(`Backend API HTTP error! Status: ${response.status}, Body: ${errorBody}`);
       throw new Error(`Backend API error: ${response.status}`);
     }
 
     const data = await response.json();
     return data;
   } catch (error) {
-    console.error('Backend fetch error:', error);
+    logBackendError('Backend fetch error:', error);
     throw error;
   }
 }

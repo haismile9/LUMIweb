@@ -56,10 +56,7 @@ export async function apiFetch(
 
   if (token && !headers['Authorization']) {
     headers['Authorization'] = `Bearer ${token}`;
-    console.log('🔐 [API] Authenticated request to:', endpoint);
   }
-
-  console.log('📡 [API] Request:', options.method || 'GET', endpoint);
 
   return fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
