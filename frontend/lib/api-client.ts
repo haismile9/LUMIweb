@@ -1,7 +1,7 @@
 // API client utilities for LUMI Web
+import { API_BASE_URL, IMAGE_BASE_URL } from './api/config';
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5002/api';
-export const IMAGE_BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://127.0.0.1:5002';
+export { API_BASE_URL, IMAGE_BASE_URL };
 
 // Helper to get full image URL
 export function getImageUrl(url: string): string {

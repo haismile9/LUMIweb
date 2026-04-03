@@ -1,7 +1,8 @@
 // Backend API Client for LUMI Web
 // Replace Shopify API with our own backend
+import { API_BASE_URL } from './config';
 
-const BACKEND_API_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL || 'http://127.0.0.1:5002/api';
+const BACKEND_API_URL = API_BASE_URL;
 
 // Helper to get auth token from Redux store (in-memory, faster and more reliable)
 const getToken = () => {
