@@ -9,13 +9,7 @@ import {
     checkReviewStatus,
     uploadReviewPhotos,
 } from '../controllers/reviewsControllers.js';
-import {
-    moderateReview,
-    getAllReviews,
-    approveReviewPhoto,
-    deleteReviewPhoto,
-} from '../controllers/admin/reviewsControllers.js';
-import { protect, protectAdmin, optionalAuth } from '../middlewares/auth.js';
+import { protect, optionalAuth } from '../middlewares/auth.js';
 import { upload } from '../config/upload.js';
 
 const router = express.Router();
@@ -33,13 +27,5 @@ router.post('/:id/helpful', markHelpful); // Mark review helpful/unhelpful (publ
 
 // Authenticated routes - Photo Upload (Multi-Bucket)
 router.post('/upload-photos', protect, upload.array('photos', 5), uploadReviewPhotos); // Upload review photos (max 5)
-
-// Admin routes - Review Moderation (Redis Session)
-router.get('/', protectAdmin, getAllReviews); // Get all reviews
-router.patch('/:id/moderate', protectAdmin, moderateReview); // Moderate review
-
-// Admin routes - Photo Moderation (Multi-Bucket)
-router.patch('/photos/:filename/approve', protectAdmin, approveReviewPhoto); // Approve review photo
-router.delete('/photos/:filename', protectAdmin, deleteReviewPhoto); // Delete review photo
 
 export default router;

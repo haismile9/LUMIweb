@@ -1,17 +1,16 @@
-import { 
-    createUser, 
-    getAllUsers, 
-    getUserById,
-    updateUser,
-    deleteUser,
-    hardDeleteUser
-} from "../controllers/admin/usersControllers.js";
 import express from "express";
-import { protect, protectAdmin } from "../middlewares/auth.js";
+import { protectAdmin } from "../../middlewares/auth.js";
+import {
+  createUser,
+  getAllUsers,
+  getUserById,
+  updateUser,
+  deleteUser,
+  hardDeleteUser,
+} from "../../controllers/admin/usersControllers.js";
 
 const router = express.Router();
 
-// Admin routes (Redis Session)
 router.get("/", protectAdmin, getAllUsers);
 router.get("/:id", protectAdmin, getUserById);
 router.post("/", protectAdmin, createUser);
