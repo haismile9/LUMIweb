@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { logout as logoutAction } from '@/store/slices/authSlice';
+import { authApi } from '@/lib/api-client';
 
 const accountLinks = [
   {
@@ -69,12 +70,7 @@ export default function AccountLayout({
   const handleLogout = async () => {
     if (token) {
       try {
-        await fetch('http://127.0.0.1:5002/api/auth/logout', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-          },
-        });
+        await authApi.logout();
       } catch (error) {
         console.error('Logout error:', error);
       }

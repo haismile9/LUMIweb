@@ -1,7 +1,7 @@
 // API client utilities for LUMI Web
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5002/api';
-const IMAGE_BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://127.0.0.1:5002';
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5002/api';
+export const IMAGE_BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://127.0.0.1:5002';
 
 // Helper to get full image URL
 export function getImageUrl(url: string): string {
@@ -39,28 +39,40 @@ const getToken = () => {
   return null;
 };
 
-// Helper for API requests
-async function apiRequest<T>(
+// Low-level fetch helper with base URL and auth token support
+export async function apiFetch(
   endpoint: string,
   options: RequestInit = {}
-): Promise<T> {
+): Promise<Response> {
   const token = getToken();
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
   };
 
-  if (token) {
+  const isFormDataBody = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (!isFormDataBody && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  if (token && !headers['Authorization']) {
     headers['Authorization'] = `Bearer ${token}`;
     console.log('🔐 [API] Authenticated request to:', endpoint);
   }
-  
+
   console.log('📡 [API] Request:', options.method || 'GET', endpoint);
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+  return fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers,
   });
+}
+
+// Helper for API requests
+export async function apiRequest<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const response = await apiFetch(endpoint, options);
 
   const data = await response.json();
 
@@ -75,10 +87,21 @@ async function apiRequest<T>(
 
 export const authApi = {
   // Login
-  login: async (email: string, password: string) => {
+  login: async (
+    email: string,
+    password: string,
+    options?: { sessionCartId?: string | null; userCartId?: string | null }
+  ) => {
+    const payload = {
+      email,
+      password,
+      ...(options?.sessionCartId ? { sessionCartId: options.sessionCartId } : {}),
+      ...(options?.userCartId ? { userCartId: options.userCartId } : {}),
+    };
+
     return apiRequest('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify(payload),
     });
   },
 

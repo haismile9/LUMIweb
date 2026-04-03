@@ -58,6 +58,8 @@ export const login = async (req, res) =>
     loginUser({
       email: req.body.email,
       password: req.body.password,
+      sessionCartId: req.body.sessionCartId || req.body.cartId,
+      userCartId: req.body.userCartId,
       ...getRequestMeta(req),
     })
   );

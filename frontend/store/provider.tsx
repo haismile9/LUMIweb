@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { fetchCurrentUser } from './slices/authSlice';
 import { setCart } from './slices/cartSlice';
 import { getOrCreateSessionId, getStoredCartId, storeCartId, transformCartResponse } from '@/lib/cart-utils';
+import { apiFetch } from '@/lib/api-client';
 
 export function ReduxProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -42,7 +43,7 @@ export function ReduxProvider({ children }: { children: React.ReactNode }) {
         if (cartId) params.append('cartId', cartId);
         else if (sessionId) params.append('sessionId', sessionId);
 
-        const response = await fetch(`http://127.0.0.1:5002/api/cart?${params}`);
+        const response = await apiFetch(`/cart?${params}`);
         if (response.ok) {
           const result = await response.json();
           if (result.success && result.data) {

@@ -1,16 +1,9 @@
 import { notFound } from 'next/navigation';
+import { pagesApi } from '@/lib/api-client';
 
 async function getPage(handle: string) {
   try {
-    const response = await fetch(`http://127.0.0.1:5002/api/pages/${handle}`, {
-      next: { revalidate: 3600 }, // Revalidate every hour
-    });
-
-    if (!response.ok) {
-      return null;
-    }
-
-    return response.json();
+    return await pagesApi.getByHandle(handle);
   } catch (error) {
     console.error('Error fetching page:', error);
     return null;

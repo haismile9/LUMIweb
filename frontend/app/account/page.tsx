@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ShoppingBag, MapPin, Heart, Star } from 'lucide-react';
+import { authApi } from '@/lib/api-client';
 
 interface UserStats {
   orders: number;
@@ -31,18 +32,8 @@ export default function AccountPage() {
       }
 
       try {
-        const response = await fetch('http://127.0.0.1:5002/api/auth/me', {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error('Unauthorized');
-        }
-
-        const data = await response.json();
-        setUser(data);
+        const data: any = await authApi.getMe();
+        setUser(data?.data || data);
 
         // Fetch stats (in real app, these would come from separate endpoints)
         // For now, using mock data

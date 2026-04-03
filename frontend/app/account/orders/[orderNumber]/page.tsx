@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { formatPrice } from '@/lib/utils';
 import { Package, MapPin, Calendar, CreditCard, Truck, ChevronLeft, Star } from 'lucide-react';
 import Link from 'next/link';
+import { apiFetch } from '@/lib/api-client';
 
 interface OrderItem {
   id: string;
@@ -98,11 +99,7 @@ export default function OrderDetailPage() {
     setError('');
 
     try {
-      const response = await fetch(`http://127.0.0.1:5002/api/orders/number/${orderNumber}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
+      const response = await apiFetch(`/orders/number/${orderNumber}`);
 
       if (!response.ok) {
         if (response.status === 404) {
@@ -135,11 +132,10 @@ export default function OrderDetailPage() {
     if (!token || productIds.length === 0) return;
 
     try {
-      const response = await fetch('http://127.0.0.1:5002/api/reviews/check-status', {
+      const response = await apiFetch('/reviews/check-status', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({ productIds }),
       });
@@ -160,11 +156,10 @@ export default function OrderDetailPage() {
     setReviewError('');
 
     try {
-      const response = await fetch('http://127.0.0.1:5002/api/reviews', {
+      const response = await apiFetch('/reviews', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({
           productId: selectedProduct.productId,

@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Monitor, Smartphone, Tablet, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { authApi } from '@/lib/api-client';
 
 interface Session {
   id: string;
@@ -36,17 +37,7 @@ export default function SessionsPage() {
     }
 
     try {
-      const response = await fetch('http://127.0.0.1:5002/api/auth/sessions', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch sessions');
-      }
-
-      const data = await response.json();
+      const data: any = await authApi.getSessions();
       setSessions(data.sessions || []);
     } catch (error) {
       console.error('Error fetching sessions:', error);
@@ -61,16 +52,7 @@ export default function SessionsPage() {
     setRevoking(sessionId);
 
     try {
-      const response = await fetch(`http://127.0.0.1:5002/api/auth/sessions/${sessionId}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to revoke session');
-      }
+      await authApi.revokeSession(sessionId);
 
       // Refresh sessions list
       await fetchSessions();

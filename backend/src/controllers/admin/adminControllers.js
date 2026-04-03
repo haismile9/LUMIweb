@@ -18,18 +18,18 @@ const sendServiceResponse = async (
   serviceCall,
   successStatus = 200,
   onSuccess = null
-) => {
-  try {
-    const data = await serviceCall;
+ ) => {
+    try {
+        const data = await serviceCall;
 
-    if (typeof onSuccess === "function") {
-      await onSuccess(data, res);
-    }
+        if (typeof onSuccess === "function") {
+        await onSuccess(data, res);
+        }
 
-    return res.status(successStatus).json(data);
-  } catch (error) {
-    const { status, body } = serviceErrorToHttp(error);
-    return res.status(status).json(body);
+        return res.status(successStatus).json(data);
+    } catch (error) {
+        const { status, body } = serviceErrorToHttp(error);
+        return res.status(status).json(body);
   }
 };
 

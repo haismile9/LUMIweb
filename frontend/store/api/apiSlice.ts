@@ -1,7 +1,8 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { RootState } from '../store';
+import { API_BASE_URL } from '@/lib/api-client';
 
-const API_URL = 'http://127.0.0.1:5002/api';
+const API_URL = API_BASE_URL;
 
 export const apiSlice = createApi({
   reducerPath: 'api',

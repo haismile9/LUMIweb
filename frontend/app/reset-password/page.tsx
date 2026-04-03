@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import Link from 'next/link';
 import { Lock, CheckCircle, AlertCircle } from 'lucide-react';
+import { authApi } from '@/lib/api-client';
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -48,19 +49,7 @@ function ResetPasswordForm() {
     setLoading(true);
 
     try {
-      const response = await fetch('http://127.0.0.1:5002/api/auth/reset-password', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ token, newPassword }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Có lỗi xảy ra');
-      }
+      await authApi.resetPassword(token, newPassword);
 
       setSuccess(true);
       // Redirect to login after 3 seconds

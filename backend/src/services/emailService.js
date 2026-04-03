@@ -2,17 +2,24 @@ import nodemailer from 'nodemailer';
 
 // Tạo transporter
 const createTransporter = () => {
-    // Nếu trong development, dùng Ethereal (fake SMTP)
-    // Nếu trong production, dùng SMTP thật
-    
-    if (process.env.NODE_ENV === 'production' && process.env.SMTP_HOST) {
-        return nodemailer.createTransporter({
-            host: process.env.SMTP_HOST,
-            port: parseInt(process.env.SMTP_PORT || '587'),
-            secure: process.env.SMTP_SECURE === 'true', // true for 465, false for other ports
+    const host = process.env.SMTP_HOST || process.env.MAIL_HOST;
+    const port = parseInt(process.env.SMTP_PORT || process.env.MAIL_PORT || '587');
+    const user = process.env.SMTP_USER || process.env.MAIL_USERNAME;
+    const pass = process.env.SMTP_PASS || process.env.MAIL_PASSWORD;
+
+    // Ưu tiên SMTP_SECURE; fallback dựa vào MAIL_ENCRYPTION hoặc port 465
+    const secure = process.env.SMTP_SECURE !== undefined
+        ? process.env.SMTP_SECURE === 'true'
+        : ((process.env.MAIL_ENCRYPTION || '').toLowerCase() === 'ssl' || port === 465);
+
+    if (host && user && pass) {
+        return nodemailer.createTransport({
+            host,
+            port,
+            secure,
             auth: {
-                user: process.env.SMTP_USER,
-                pass: process.env.SMTP_PASS,
+                user,
+                pass,
             },
         });
     }
@@ -36,7 +43,7 @@ export const sendEmail = async ({ to, subject, text, html }) => {
         const transporter = createTransporter();
         
         const mailOptions = {
-            from: process.env.SMTP_FROM || 'LUMI Web <noreply@lumiweb.com>',
+            from: process.env.SMTP_FROM || process.env.MAIL_FROM_ADDRESS || 'LUMI Web <noreply@lumiweb.com>',
             to,
             subject,
             text,
@@ -66,8 +73,8 @@ export const sendPasswordResetEmail = async (email, resetToken) => {
                 body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
                 .container { max-width: 600px; margin: 0 auto; padding: 20px; }
                 .header { background: #1800ad; color: white; padding: 20px; text-align: center; border-radius: 5px 5px 0 0; }
-                .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 5px 5px; }
-                .button { display: inline-block; padding: 12px 30px; background: #1800ad; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+                .content { background: #ffde59; padding: 30px; border-radius: 0 0 5px 5px; }
+                .button { display: inline-block; padding: 12px 30px; background: #1800ad; color: #ffffff !important; text-decoration: none !important; font-weight: bold; border-radius: 5px; margin: 20px 0; }
                 .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
             </style>
         </head>
@@ -81,7 +88,7 @@ export const sendPasswordResetEmail = async (email, resetToken) => {
                     <p>Bạn đã yêu cầu đặt lại mật khẩu cho tài khoản LUMI Web của mình.</p>
                     <p>Vui lòng nhấn vào nút bên dưới để đặt lại mật khẩu:</p>
                     <p style="text-align: center;">
-                        <a href="${resetUrl}" class="button">Đặt lại mật khẩu</a>
+                        <a href="${resetUrl}" class="button" style="color:#ffffff !important; text-decoration:none !important; font-weight:bold;">Đặt lại mật khẩu</a>
                     </p>
                     <p>Hoặc copy link này vào trình duyệt:</p>
                     <p style="word-break: break-all; background: #fff; padding: 10px; border-radius: 3px;">${resetUrl}</p>
@@ -117,8 +124,8 @@ export const sendVerificationEmail = async (email, verificationToken) => {
                 body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
                 .container { max-width: 600px; margin: 0 auto; padding: 20px; }
                 .header { background: #1800ad; color: white; padding: 20px; text-align: center; border-radius: 5px 5px 0 0; }
-                .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 5px 5px; }
-                .button { display: inline-block; padding: 12px 30px; background: #1800ad; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+                .content { background: #ffde59; padding: 30px; border-radius: 0 0 5px 5px; }
+                .button { display: inline-block; padding: 12px 30px; background: #1800ad; color: #ffffff !important; text-decoration: none !important; font-weight: bold; border-radius: 5px; margin: 20px 0; }
                 .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
             </style>
         </head>
@@ -132,7 +139,7 @@ export const sendVerificationEmail = async (email, verificationToken) => {
                     <p>Cảm ơn bạn đã đăng ký tài khoản LUMI Web!</p>
                     <p>Vui lòng xác thực email của bạn bằng cách nhấn vào nút bên dưới:</p>
                     <p style="text-align: center;">
-                        <a href="${verificationUrl}" class="button">Xác thực Email</a>
+                        <a href="${verificationUrl}" class="button" style="color:#ffffff !important; text-decoration:none !important; font-weight:bold;">Xác thực Email</a>
                     </p>
                     <p>Hoặc copy link này vào trình duyệt:</p>
                     <p style="word-break: break-all; background: #fff; padding: 10px; border-radius: 3px;">${verificationUrl}</p>
@@ -164,9 +171,9 @@ export const sendWelcomeEmail = async (email, name) => {
             <style>
                 body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
                 .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-                .header { background: #1800ad; color: white; padding: 20px; text-align: center; border-radius: 5px 5px 0 0; }
-                .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 5px 5px; }
-                .button { display: inline-block; padding: 12px 30px; background: #1800ad; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+                .header { background: #ffde59; color: white; padding: 20px; text-align: center; border-radius: 5px 5px 0 0; }
+                .content { background: #1800ad; padding: 30px; border-radius: 0 0 5px 5px; }
+                .button { display: inline-block; padding: 12px 30px; background: #1800ad; color: #ffffff !important; text-decoration: none !important; font-weight: bold; border-radius: 5px; margin: 20px 0; }
                 .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
             </style>
         </head>
@@ -180,7 +187,7 @@ export const sendWelcomeEmail = async (email, name) => {
                     <p>Chào mừng bạn đến với LUMI Web - nền tảng thương mại điện tử hiện đại!</p>
                     <p>Tài khoản của bạn đã được tạo thành công. Bạn có thể bắt đầu mua sắm ngay bây giờ.</p>
                     <p style="text-align: center;">
-                        <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/shop" class="button">Bắt đầu mua sắm</a>
+                        <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/shop" class="button" style="color:#ffffff !important; text-decoration:none !important; font-weight:bold;">Bắt đầu mua sắm</a>
                     </p>
                     <p>Nếu bạn có bất kỳ câu hỏi nào, đừng ngại liên hệ với chúng tôi.</p>
                 </div>
@@ -211,7 +218,7 @@ export const sendOrderConfirmationEmail = async (email, order) => {
                 body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
                 .container { max-width: 600px; margin: 0 auto; padding: 20px; }
                 .header { background: #1800ad; color: white; padding: 20px; text-align: center; border-radius: 5px 5px 0 0; }
-                .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 5px 5px; }
+                .content { background: #ffde59; padding: 30px; border-radius: 0 0 5px 5px; }
                 .order-details { background: white; padding: 15px; border-radius: 5px; margin: 15px 0; }
                 .footer { text-align: center; margin-top: 20px; color: #666; font-size: 12px; }
             </style>

@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
 import Link from 'next/link';
 import { Package, Eye } from 'lucide-react';
+import { apiFetch } from '@/lib/api-client';
 
 interface Order {
   id: string;
@@ -43,11 +44,7 @@ export default function OrdersPage() {
     setLoading(true);
 
     try {
-      const response = await fetch(`http://127.0.0.1:5002/api/orders/me?page=${page}&limit=${limit}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
+      const response = await apiFetch(`/orders/me?page=${page}&limit=${limit}`);
 
       if (!response.ok) {
         throw new Error('Failed to fetch orders');

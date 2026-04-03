@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import { apiFetch, IMAGE_BASE_URL } from '@/lib/api-client';
 
 interface UploadedPhoto {
   filename: string;
@@ -77,7 +78,7 @@ export function ReviewPhotoUpload({
         return;
       }
 
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5002/api'}/reviews/upload-photos`, {
+      const response = await apiFetch('/reviews/upload-photos', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -197,7 +198,7 @@ export function ReviewPhotoUpload({
                 <div className="relative w-full h-full rounded overflow-hidden">
                   {photo.thumbnailUrl ? (
                     <Image
-                      src={`http://127.0.0.1:5002${photo.thumbnailUrl}`}
+                      src={`${IMAGE_BASE_URL}${photo.thumbnailUrl}`}
                       alt={photo.filename}
                       fill
                       className="object-cover"

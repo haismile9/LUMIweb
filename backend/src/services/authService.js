@@ -60,7 +60,76 @@ export const registerUser = async ({ name, email, password, userAgent, ipAddress
   };
 };
 
-export const loginUser = async ({ email, password, userAgent, ipAddress }) => {
+const mergeSessionCartOnLogin = async ({ userId, sessionCartId, userCartId }) => {
+  if (!sessionCartId) {
+    return null;
+  }
+
+  const sessionCart = await prisma.cart.findUnique({
+    where: { id: sessionCartId },
+    include: { items: true },
+  });
+
+  if (!sessionCart) {
+    return null;
+  }
+
+  // Do not merge carts that belong to another user.
+  if (sessionCart.userId && sessionCart.userId !== userId) {
+    return null;
+  }
+
+  let userCart = userCartId
+    ? await prisma.cart.findUnique({ where: { id: userCartId } })
+    : await prisma.cart.findFirst({ where: { userId } });
+
+  if (userCart && userCart.userId && userCart.userId !== userId) {
+    userCart = null;
+  }
+
+  if (!userCart) {
+    userCart = await prisma.cart.create({
+      data: { userId },
+    });
+  }
+
+  if (sessionCart.id === userCart.id) {
+    return userCart.id;
+  }
+
+  for (const item of sessionCart.items) {
+    const existingItem = await prisma.cartItem.findFirst({
+      where: {
+        cartId: userCart.id,
+        variantId: item.variantId,
+      },
+    });
+
+    if (existingItem) {
+      await prisma.cartItem.update({
+        where: { id: existingItem.id },
+        data: { quantity: existingItem.quantity + item.quantity },
+      });
+    } else {
+      await prisma.cartItem.update({
+        where: { id: item.id },
+        data: { cartId: userCart.id },
+      });
+    }
+  }
+
+  await prisma.cart.delete({ where: { id: sessionCart.id } });
+  return userCart.id;
+};
+
+export const loginUser = async ({
+  email,
+  password,
+  userAgent,
+  ipAddress,
+  sessionCartId,
+  userCartId,
+}) => {
   if (!email || !password) {
     throw createServiceError("VALIDATION_ERROR", "Vui lòng điền email và password");
   }
@@ -106,6 +175,20 @@ export const loginUser = async ({ email, password, userAgent, ipAddress }) => {
 
   await storeRefreshToken(user.id, refreshToken);
 
+  let mergedCartId = null;
+  if (sessionCartId) {
+    try {
+      mergedCartId = await mergeSessionCartOnLogin({
+        userId: user.id,
+        sessionCartId,
+        userCartId,
+      });
+    } catch (mergeError) {
+      // Cart merge should not block login.
+      console.warn("[loginUser] Failed to merge guest cart:", mergeError.message);
+    }
+  }
+
   const { password: _password, ...userWithoutPassword } = user;
 
   return {
@@ -114,6 +197,7 @@ export const loginUser = async ({ email, password, userAgent, ipAddress }) => {
     refreshToken,
     expiresIn,
     user: userWithoutPassword,
+    mergedCartId,
   };
 };
 

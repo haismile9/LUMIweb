@@ -1,4 +1,5 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
+import { authApi } from '@/lib/api-client';
 
 interface User {
   id: string;
@@ -28,16 +29,15 @@ export const loginUser = createAsyncThunk(
   'auth/login',
   async ({ email, password }: { email: string; password: string }, { rejectWithValue }) => {
     try {
-      const response = await fetch('http://127.0.0.1:5002/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
+      const sessionCartId =
+        (typeof window !== 'undefined' &&
+          (localStorage.getItem('lumi_cart_id') || localStorage.getItem('cartId'))) ||
+        null;
 
-      const data = await response.json();
+      const data: any = await authApi.login(email, password, { sessionCartId });
 
-      if (!response.ok) {
-        return rejectWithValue(data.message || 'Login failed');
+      if (data?.mergedCartId && typeof window !== 'undefined') {
+        localStorage.setItem('lumi_cart_id', data.mergedCartId);
       }
 
       return data; // { token, user }
@@ -58,16 +58,8 @@ export const fetchCurrentUser = createAsyncThunk(
         return rejectWithValue('No token found');
       }
 
-      const response = await fetch('http://127.0.0.1:5002/api/auth/me', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (!response.ok) {
-        return rejectWithValue('Failed to fetch user');
-      }
-
-      const data = await response.json();
-      return data.data; // User object
+      const data: any = await authApi.getMe();
+      return data?.data || data; // User object
     } catch (error: any) {
       return rejectWithValue(error.message || 'Network error');
     }
@@ -76,27 +68,10 @@ export const fetchCurrentUser = createAsyncThunk(
 
 export const updateProfile = createAsyncThunk(
   'auth/updateProfile',
-  async ({ name, phone }: { name: string; phone?: string }, { getState, rejectWithValue }) => {
+  async ({ name, phone }: { name: string; phone?: string }, { rejectWithValue }) => {
     try {
-      const state = getState() as { auth: AuthState };
-      const token = state.auth.token;
-
-      const response = await fetch('http://127.0.0.1:5002/api/auth/profile', {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ name, phone }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        return rejectWithValue(data.message || 'Update failed');
-      }
-
-      const data = await response.json();
-      return data.user;
+      const data: any = await authApi.updateProfile({ name, phone });
+      return data?.user || data;
     } catch (error: any) {
       return rejectWithValue(error.message || 'Network error');
     }
@@ -130,7 +105,7 @@ const authSlice = createSlice({
       })
       .addCase(loginUser.fulfilled, (state, action) => {
         state.loading = false;
-        state.token = action.payload.token;
+        state.token = action.payload.token || action.payload.accessToken;
         state.user = action.payload.user;
         state.error = null;
       })

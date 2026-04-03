@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import Link from 'next/link';
 import { CheckCircle, AlertCircle, Loader2, Mail } from 'lucide-react';
+import { authApi } from '@/lib/api-client';
 
 function VerifyEmailContent() {
   const router = useRouter();
@@ -30,19 +31,7 @@ function VerifyEmailContent() {
 
   const verifyEmail = async (verificationToken: string) => {
     try {
-      const response = await fetch('http://127.0.0.1:5002/api/auth/verify-email', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ token: verificationToken }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Xác thực email thất bại');
-      }
+      await authApi.verifyEmail(verificationToken);
 
       setStatus('success');
       setMessage('Email của bạn đã được xác thực thành công!');
@@ -65,18 +54,7 @@ function VerifyEmailContent() {
     }
 
     try {
-      const response = await fetch('http://127.0.0.1:5002/api/auth/resend-verification', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${userToken}`,
-        },
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Không thể gửi lại email');
-      }
+      await authApi.resendVerification();
 
       setMessage('Email xác thực đã được gửi lại. Vui lòng kiểm tra hộp thư của bạn.');
     } catch (err: any) {

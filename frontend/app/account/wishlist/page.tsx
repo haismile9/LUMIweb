@@ -10,6 +10,7 @@ import { Heart, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { formatPrice } from '@/lib/utils';
+import { apiFetch } from '@/lib/api-client';
 
 interface WishlistItem {
   id: string;
@@ -40,11 +41,7 @@ export default function WishlistPage() {
     setLoading(true);
 
     try {
-      const response = await fetch(`http://127.0.0.1:5002/api/wishlist?page=${page}&limit=${limit}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
+      const response = await apiFetch(`/wishlist?page=${page}&limit=${limit}`);
 
       if (!response.ok) {
         throw new Error('Failed to fetch wishlist');
@@ -66,11 +63,8 @@ export default function WishlistPage() {
     setRemoving(productId);
 
     try {
-      const response = await fetch(`http://127.0.0.1:5002/api/wishlist/${productId}`, {
+      const response = await apiFetch(`/wishlist/${productId}`, {
         method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
       });
 
       if (!response.ok) {
