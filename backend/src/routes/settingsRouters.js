@@ -2,11 +2,13 @@ import express from 'express';
 import {
     getAllSettings,
     getSettingByKey,
+} from '../controllers/settingsControllers.js';
+import {
     createSetting,
     updateSetting,
     deleteSetting,
     bulkUpdateSettings,
-} from '../controllers/settingsControllers.js';
+} from '../controllers/admin/settingsControllers.js';
 import { protectAdmin } from '../middlewares/auth.js';
 
 const router = express.Router();

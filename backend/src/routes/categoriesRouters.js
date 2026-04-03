@@ -2,14 +2,16 @@ import express from "express";
 import { protectAdmin } from "../middlewares/auth.js";
 import {
     getAllCategories,
-    getCategoryById,
     getCategoryBySlug,
     getCategoryProducts,
+} from "../controllers/categoriesControllers.js";
+import {
+    getCategoryById,
     createCategory,
     updateCategory,
     deleteCategory,
     reorderCategories,
-} from "../controllers/categoriesControllers.js";
+} from "../controllers/admin/categoriesControllers.js";
 
 const router = express.Router();
 
@@ -21,7 +23,7 @@ router.post("/", protectAdmin, createCategory);           // POST /api/categorie
 router.put("/reorder", protectAdmin, reorderCategories);  // PUT /api/categories/reorder
 
 // ID-based routes for admin (check for valid CUID format)
-router.get("/id/:id", getCategoryById);                   // GET /api/categories/id/:id
+router.get("/id/:id", protectAdmin, getCategoryById);      // GET /api/categories/id/:id
 router.put("/:id", protectAdmin, updateCategory);         // PUT /api/categories/:id
 router.delete("/:id", protectAdmin, deleteCategory);               // DELETE /api/categories/:id
 

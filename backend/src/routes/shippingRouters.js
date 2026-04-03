@@ -1,12 +1,14 @@
 import express from 'express';
 import {
     getShippingMethods,
+    calculateShippingFee,
+} from '../controllers/shippingControllers.js';
+import {
     getShippingMethodById,
     createShippingMethod,
     updateShippingMethod,
     deleteShippingMethod,
-    calculateShippingFee,
-} from '../controllers/shippingControllers.js';
+} from '../controllers/admin/shippingControllers.js';
 import { optionalAuth, protectAdmin } from '../middlewares/auth.js';
 
 const router = express.Router();

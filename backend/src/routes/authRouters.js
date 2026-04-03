@@ -12,16 +12,9 @@ import {
     revokeSession,
     updateProfile,
     changePassword,
-    // Admin auth
-    adminLogin,
-    adminLogout,
-    getAdminMe,
-    getAdminSessionsList,
-    revokeAdminSessionById,
-    revokeAllAdminSessionsHandler,
 } from "../controllers/authControllers.js";
 import express from "express";
-import { protect, protectAdmin } from "../middlewares/auth.js";
+import { protect } from "../middlewares/auth.js";
 
 const router = express.Router();
 
@@ -45,16 +38,6 @@ router.get("/sessions", protect, getSessions);
 router.delete("/sessions/:id", protect, revokeSession);
 router.put("/profile", protect, updateProfile);
 router.put("/change-password", protect, changePassword);
-
-// ============================================================================
-// ADMIN ROUTES (Redis Session - Bảo mật cao)
-// ============================================================================
-router.post("/admin/login", adminLogin);
-router.post("/admin/logout", protectAdmin, adminLogout);
-router.get("/admin/me", protectAdmin, getAdminMe);
-router.get("/admin/sessions", protectAdmin, getAdminSessionsList);
-router.delete("/admin/sessions/:id", protectAdmin, revokeAdminSessionById);
-router.delete("/admin/sessions", protectAdmin, revokeAllAdminSessionsHandler);
 
 export default router;
 

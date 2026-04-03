@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import usersRoute from './routes/usersRouters.js';
 import authRoute from './routes/authRouters.js';
+import adminAuthRoute from './routes/adminRouters.js';
 import productsRoute from './routes/productsRouters.js';
 import categoriesRoute from './routes/categoriesRouters.js';
 import collectionsRoute from './routes/collectionsRouters.js';
@@ -68,6 +69,7 @@ app.use('/uploads', express.static(path.join(__dirname, '../public/uploads')));
 // Routes
 app.use('/api/users', usersRoute);
 app.use('/api/auth', authRoute);
+app.use('/api/auth/admin', adminAuthRoute);
 app.use('/api/products', productsRoute);
 app.use('/api/categories', categoriesRoute);
 app.use('/api/collections', collectionsRoute);

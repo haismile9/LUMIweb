@@ -5,7 +5,7 @@ import {
     updateUser,
     deleteUser,
     hardDeleteUser
-} from "../controllers/usersControllers.js";
+} from "../controllers/admin/usersControllers.js";
 import express from "express";
 import { protect, protectAdmin } from "../middlewares/auth.js";
 

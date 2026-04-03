@@ -1,30 +1,27 @@
-import prisma from "../config/db.js";
-import bcrypt from "bcryptjs";
+import prisma from '../../config/db.js';
+import bcrypt from 'bcryptjs';
 
 export const getAllUsers = async (req, res) => {
     try {
-        // Lấy query params cho pagination
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 10;
         const skip = (page - 1) * limit;
         const search = req.query.search || '';
         const role = req.query.role || '';
 
-        // Build where clause for filters
         const where = {};
-        
+
         if (search) {
             where.OR = [
                 { name: { contains: search, mode: 'insensitive' } },
                 { email: { contains: search, mode: 'insensitive' } },
             ];
         }
-        
+
         if (role && role !== 'all') {
             where.role = role;
         }
 
-        // Lấy users và total count song song
         const [users, total] = await Promise.all([
             prisma.user.findMany({
                 where,
@@ -44,7 +41,7 @@ export const getAllUsers = async (req, res) => {
                     updatedAt: true,
                 }
             }),
-            prisma.user.count(where)
+            prisma.user.count({ where })
         ]);
 
         res.status(200).json({
@@ -69,7 +66,6 @@ export const createUser = async (req, res) => {
     try {
         const { name, email, password, phone, role } = req.body;
 
-        // Validation
         if (!email || !password) {
             return res.status(400).json({ 
                 message: 'Email và password là bắt buộc' 
@@ -82,7 +78,6 @@ export const createUser = async (req, res) => {
             });
         }
 
-        // Kiểm tra email đã tồn tại
         const existingUser = await prisma.user.findUnique({
             where: { email }
         });
@@ -93,10 +88,8 @@ export const createUser = async (req, res) => {
             });
         }
 
-        // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // Tạo user mới
         const newUser = await prisma.user.create({
             data: {
                 email,
@@ -169,13 +162,12 @@ export const getUserById = async (req, res) => {
         });
     }
 };
-    
+
 export const updateUser = async (req, res) => {
     try {
         const { id } = req.params;
         const { name, email, phone, avatar, password, role, status } = req.body;
 
-        // Kiểm tra user tồn tại
         const existingUser = await prisma.user.findUnique({
             where: { id }
         });
@@ -186,7 +178,6 @@ export const updateUser = async (req, res) => {
             });
         }
 
-        // Nếu update email, kiểm tra email mới có bị trùng không
         if (email && email !== existingUser.email) {
             const emailExists = await prisma.user.findUnique({
                 where: { email }
@@ -199,7 +190,6 @@ export const updateUser = async (req, res) => {
             }
         }
 
-        // Prepare update data
         const updateData = {};
         if (name !== undefined) updateData.name = name;
         if (email !== undefined) updateData.email = email;
@@ -208,7 +198,6 @@ export const updateUser = async (req, res) => {
         if (role !== undefined) updateData.role = role;
         if (status !== undefined) updateData.status = status;
 
-        // Hash password nếu có update
         if (password) {
             if (password.length < 6) {
                 return res.status(400).json({ 
@@ -218,7 +207,6 @@ export const updateUser = async (req, res) => {
             updateData.password = await bcrypt.hash(password, 10);
         }
 
-        // Update user
         const updatedUser = await prisma.user.update({
             where: { id },
             data: updateData,
@@ -248,7 +236,6 @@ export const deleteUser = async (req, res) => {
     try {
         const { id } = req.params;
 
-        // Kiểm tra user tồn tại
         const existingUser = await prisma.user.findUnique({
             where: { id }
         });
@@ -259,7 +246,6 @@ export const deleteUser = async (req, res) => {
             });
         }
 
-        // Soft delete - đổi status thành INACTIVE
         await prisma.user.update({
             where: { id },
             data: { status: 'INACTIVE' }
@@ -277,12 +263,10 @@ export const deleteUser = async (req, res) => {
     }
 };
 
-// Hard delete (xóa vĩnh viễn)
 export const hardDeleteUser = async (req, res) => {
     try {
         const { id } = req.params;
 
-        // Kiểm tra user tồn tại
         const existingUser = await prisma.user.findUnique({
             where: { id }
         });
@@ -293,7 +277,6 @@ export const hardDeleteUser = async (req, res) => {
             });
         }
 
-        // Hard delete
         await prisma.user.delete({
             where: { id }
         });

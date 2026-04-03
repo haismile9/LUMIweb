@@ -1,10 +1,10 @@
-import prisma from '../config/db.js';
-import { startOfDay, endOfDay, subDays } from 'date-fns';
+import prisma from '../../config/db.js';
+import { subDays } from 'date-fns';
 
 /**
- * GET /api/stats/dashboard
- * Comprehensive dashboard statistics with overview, revenue trends, best-selling products, and recent orders
- * Query params: ?period=weekly|monthly (default: weekly = 7 days)
+ * @desc    Thống kê dashboard (Admin)
+ * @route   GET /api/stats/dashboard
+ * @access  Admin
  */
 export const getDashboardStats = async (req, res) => {
   try {
@@ -12,40 +12,23 @@ export const getDashboardStats = async (req, res) => {
     const daysBack = period === 'monthly' ? 30 : 7;
     const startDate = subDays(new Date(), daysBack);
 
-    // 1. Overview statistics
     const [totalProducts, totalOrders, totalCustomers, totalRevenueResult] = await Promise.all([
-      prisma.product.count({
-        where: {
-          status: 'ACTIVE'
-        }
-      }),
+      prisma.product.count({ where: { status: 'ACTIVE' } }),
       prisma.order.count(),
-      prisma.user.count({
-        where: {
-          role: 'CUSTOMER'
-        }
-      }),
+      prisma.user.count({ where: { role: 'CUSTOMER' } }),
       prisma.order.aggregate({
-        where: {
-          status: 'DELIVERED',
-          paymentStatus: 'PAID'
-        },
-        _sum: {
-          total: true
-        }
+        where: { status: 'DELIVERED', paymentStatus: 'PAID' },
+        _sum: { total: true }
       })
     ]);
 
     const totalRevenue = totalRevenueResult._sum.total || 0;
 
-    // 2. Revenue by period (daily breakdown)
     const revenueByDay = await prisma.order.findMany({
       where: {
         status: 'DELIVERED',
         paymentStatus: 'PAID',
-        createdAt: {
-          gte: startDate
-        }
+        createdAt: { gte: startDate }
       },
       select: {
         createdAt: true,
@@ -53,7 +36,6 @@ export const getDashboardStats = async (req, res) => {
       }
     });
 
-    // Format and group by date
     const revenueMap = new Map();
     revenueByDay.forEach(item => {
       const dateKey = new Date(item.createdAt).toLocaleDateString('vi-VN');
@@ -65,7 +47,6 @@ export const getDashboardStats = async (req, res) => {
       .map(([date, revenue]) => ({ date, revenue }))
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
-    // 3. Best-selling products
     const bestSellingByQuantity = await prisma.orderItem.groupBy({
       by: ['productId'],
       where: {
@@ -86,7 +67,6 @@ export const getDashboardStats = async (req, res) => {
       take: 10
     });
 
-    // Fetch product details for best-selling products
     const bestSellingProducts = await Promise.all(
       bestSellingByQuantity.map(async (item) => {
         const product = await prisma.product.findUnique({
@@ -111,7 +91,6 @@ export const getDashboardStats = async (req, res) => {
       })
     );
 
-    // 4. Recent orders
     const recentOrders = await prisma.order.findMany({
       take: 10,
       orderBy: { createdAt: 'desc' },
@@ -127,17 +106,14 @@ export const getDashboardStats = async (req, res) => {
           select: {
             quantity: true,
             product: {
-              select: {
-                title: true
-              }
+              select: { title: true }
             }
           },
-          take: 2 // Preview first 2 products
+          take: 2
         }
       }
     });
 
-    // 5. Growth calculation (compare with previous period)
     const previousStartDate = subDays(startDate, daysBack);
     const previousRevenue = await prisma.order.aggregate({
       where: {
@@ -154,11 +130,10 @@ export const getDashboardStats = async (req, res) => {
     });
 
     const prevRevenueValue = previousRevenue._sum.total || 0;
-    const revenueGrowth = prevRevenueValue > 0 
+    const revenueGrowth = prevRevenueValue > 0
       ? ((totalRevenue - prevRevenueValue) / prevRevenueValue * 100).toFixed(2)
       : 0;
 
-    // 6. Orders by status
     const ordersByStatus = await prisma.order.groupBy({
       by: ['status'],
       _count: true
@@ -178,7 +153,6 @@ export const getDashboardStats = async (req, res) => {
       statusCounts[key] = item._count;
     });
 
-    // 7. Format recent orders for display
     const formattedRecentOrders = recentOrders.map(order => ({
       id: order.id,
       orderNumber: order.orderNumber,
@@ -221,9 +195,9 @@ export const getDashboardStats = async (req, res) => {
 };
 
 /**
- * GET /api/stats/revenue
- * Detailed revenue statistics with customizable time range
- * Query params: ?startDate=2026-01-01&endDate=2026-02-07&groupBy=daily|weekly
+ * @desc    Thống kê doanh thu chi tiết (Admin)
+ * @route   GET /api/stats/revenue
+ * @access  Admin
  */
 export const getRevenueStats = async (req, res) => {
   try {
@@ -254,7 +228,6 @@ export const getRevenueStats = async (req, res) => {
       }
     });
 
-    // Group by date
     const revenueMap = new Map();
     revenueData.forEach(item => {
       const dateKey = new Date(item.createdAt).toLocaleDateString('vi-VN');

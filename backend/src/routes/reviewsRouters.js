@@ -6,13 +6,15 @@ import {
     updateReview,
     deleteReview,
     markHelpful,
-    moderateReview,
-    getAllReviews,
     checkReviewStatus,
     uploadReviewPhotos,
+} from '../controllers/reviewsControllers.js';
+import {
+    moderateReview,
+    getAllReviews,
     approveReviewPhoto,
     deleteReviewPhoto,
-} from '../controllers/reviewsControllers.js';
+} from '../controllers/admin/reviewsControllers.js';
 import { protect, protectAdmin, optionalAuth } from '../middlewares/auth.js';
 import { upload } from '../config/upload.js';
 

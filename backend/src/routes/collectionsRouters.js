@@ -4,20 +4,22 @@ import {
     getAllCollections,
     getCollectionByHandle,
     getCollectionProducts,
+} from "../controllers/collectionsControllers.js";
+import {
     createCollection,
     addProductsToCollection,
     removeProductsFromCollection,
     getCollectionById,
     updateCollection,
     deleteCollection,
-} from "../controllers/collectionsControllers.js";
+} from "../controllers/admin/collectionsControllers.js";
 
 const router = express.Router();
 
 // Public routes
 router.get("/", getAllCollections);                           // GET /api/collections
-router.get("/:handle", getCollectionByHandle);                // GET /api/collections/:handle
 router.get("/:handle/products", getCollectionProducts);       // GET /api/collections/:handle/products
+router.get("/:handle", getCollectionByHandle);                // GET /api/collections/:handle
 
 // Admin routes (Redis Session)
 router.post("/", protectAdmin, createCollection);                    // POST /api/collections

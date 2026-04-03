@@ -4,16 +4,18 @@ import { uploadProductImages, handleUploadError } from "../config/upload.js";
 import {
     getAllProducts,
     getProductByHandle,
-    getProductById,
     getFeaturedProducts,
-    createProduct,
-    updateProduct,
-    deleteProduct,
-    restoreProduct,
     getProductVariants,
     checkVariantAvailability,
     searchProducts,
 } from "../controllers/productsControllers.js";
+import {
+    getProductById,
+    createProduct,
+    updateProduct,
+    deleteProduct,
+    restoreProduct,
+} from "../controllers/admin/productsControllers.js";
 
 const router = express.Router();
 
@@ -22,9 +24,9 @@ router.get("/", optionalAuth, getAllProducts);                      // GET /api/
 router.get("/featured", getFeaturedProducts);                       // GET /api/products/featured
 router.get("/search", searchProducts);                              // GET /api/products/search
 router.post("/variants/check-availability", checkVariantAvailability); // POST /api/products/variants/check-availability
-router.get("/:handle", getProductByHandle);                         // GET /api/products/:handle
-router.get("/id/:id", optionalAuth, getProductById);                // GET /api/products/id/:id
+router.get("/id/:id", protectAdmin, getProductById);                // GET /api/products/id/:id
 router.get("/:id/variants", getProductVariants);                    // GET /api/products/:id/variants
+router.get("/:handle", getProductByHandle);                         // GET /api/products/:handle
 
 // Admin routes (Redis Session)
 router.post("/", protectAdmin, uploadProductImages, handleUploadError, createProduct);        // POST /api/products

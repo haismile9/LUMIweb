@@ -1,12 +1,15 @@
 import express from 'express';
 import {
+    validateCoupon,
+} from '../controllers/couponsControllers.js';
+
+import {
     getCoupons,
     getCouponById,
     createCoupon,
     updateCoupon,
     deleteCoupon,
-    validateCoupon,
-} from '../controllers/couponsControllers.js';
+} from '../controllers/admin/couponsControllers.js';
 import { protect, optionalAuth, protectAdmin } from '../middlewares/auth.js';
 
 const router = express.Router();

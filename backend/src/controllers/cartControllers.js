@@ -1,5 +1,17 @@
 import prisma from '../config/db.js';
 
+function canAccessCart(cart, userId) {
+  if (!cart) {
+    return false;
+  }
+
+  if (!cart.userId) {
+    return true;
+  }
+
+  return Boolean(userId) && cart.userId === userId;
+}
+
 /**
  * Calculate cart totals
  */
@@ -76,6 +88,13 @@ export const getOrCreateCart = async (req, res) => {
           },
         },
       });
+
+      if (cart && !canAccessCart(cart, userId)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden',
+        });
+      }
     }
     
     if (!cart && userId) {
@@ -209,6 +228,13 @@ export const addCartItem = async (req, res) => {
       });
     }
 
+    if (!variantId) {
+      return res.status(400).json({
+        success: false,
+        message: 'VariantId is required',
+      });
+    }
+
     // Check if product exists
     const product = await prisma.product.findUnique({
       where: { id: productId },
@@ -234,6 +260,13 @@ export const addCartItem = async (req, res) => {
         });
       }
 
+      if (variant.productId !== productId) {
+        return res.status(400).json({
+          success: false,
+          message: 'Variant does not belong to the selected product',
+        });
+      }
+
       // Check availability
       if (variant.inventoryQuantity < quantity) {
         return res.status(400).json({
@@ -249,7 +282,7 @@ export const addCartItem = async (req, res) => {
       where: {
         cartId,
         productId,
-        variantId: variantId || null,
+        variantId,
       },
     });
 
@@ -265,20 +298,17 @@ export const addCartItem = async (req, res) => {
       });
     } else {
       // Get price from variant or product
-      let price = product.price;
-      if (variantId) {
-        const variant = await prisma.productVariant.findUnique({
-          where: { id: variantId },
-        });
-        price = variant.price;
-      }
+      const variant = await prisma.productVariant.findUnique({
+        where: { id: variantId },
+      });
+      const price = variant.price;
 
       // Create new cart item
       cartItem = await prisma.cartItem.create({
         data: {
           cartId,
           productId,
-          variantId: variantId || null,
+          variantId,
           quantity,
           price,
         },
@@ -344,7 +374,11 @@ export const updateCartItem = async (req, res) => {
       include: { variant: true },
     });
 
-    if (!item || item.cartId !== cartId) {
+    const existingCart = await prisma.cart.findUnique({
+      where: { id: cartId },
+    });
+
+    if (!item || item.cartId !== cartId || !canAccessCart(existingCart, req.user?.id)) {
       return res.status(404).json({
         success: false,
         message: 'Cart item not found',
@@ -420,12 +454,16 @@ export const removeCartItem = async (req, res) => {
   try {
     const { cartId, itemId } = req.params;
 
+    const existingCart = await prisma.cart.findUnique({
+      where: { id: cartId },
+    });
+
     // Check if item exists
     const item = await prisma.cartItem.findUnique({
       where: { id: itemId },
     });
 
-    if (!item || item.cartId !== cartId) {
+    if (!item || item.cartId !== cartId || !canAccessCart(existingCart, req.user?.id)) {
       return res.status(404).json({
         success: false,
         message: 'Cart item not found',
@@ -483,11 +521,11 @@ export const clearCart = async (req, res) => {
     const { cartId } = req.params;
 
     // Check if cart exists
-    const cart = await prisma.cart.findUnique({
+    const existingCart = await prisma.cart.findUnique({
       where: { id: cartId },
     });
 
-    if (!cart) {
+    if (!canAccessCart(existingCart, req.user?.id)) {
       return res.status(404).json({
         success: false,
         message: 'Cart not found',
@@ -559,6 +597,13 @@ export const mergeCarts = async (req, res) => {
     let userCart = userCartId
       ? await prisma.cart.findUnique({ where: { id: userCartId } })
       : await prisma.cart.findFirst({ where: { userId } });
+
+    if (userCart && !canAccessCart(userCart, userId)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden',
+      });
+    }
 
     if (!userCart) {
       userCart = await prisma.cart.create({

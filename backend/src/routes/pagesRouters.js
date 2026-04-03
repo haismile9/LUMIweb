@@ -2,21 +2,23 @@ import express from 'express';
 import {
     getAllPages,
     getPageByHandle,
+} from '../controllers/pagesControllers.js';
+import {
     getPageById,
     createPage,
     updatePage,
     deletePage,
     publishPage,
     unpublishPage,
-} from '../controllers/pagesControllers.js';
+} from '../controllers/admin/pagesControllers.js';
 import { protectAdmin } from '../middlewares/auth.js';
 
 const router = express.Router();
 
 // Public routes
 router.get('/', getAllPages); // GET /api/pages
+router.get('/id/:id', protectAdmin, getPageById); // GET /api/pages/id/abc123
 router.get('/:handle', getPageByHandle); // GET /api/pages/about
-router.get('/id/:id', getPageById); // GET /api/pages/id/abc123
 
 // Admin routes (Redis Session)
 router.post('/', protectAdmin, createPage);

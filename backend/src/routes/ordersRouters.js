@@ -1,16 +1,18 @@
 import express from 'express';
 import {
     createOrder,
-    getOrders,
-    getOrderById,
     getOrderByNumber,
     getMyOrders,
+    cancelOrder,
+} from '../controllers/ordersControllers.js';
+import {
+    getOrders,
+    getOrderById,
     updateOrderStatus,
     updatePaymentStatus,
     updateOrderTracking,
-    cancelOrder,
     getOrderStats,
-} from '../controllers/ordersControllers.js';
+} from '../controllers/admin/ordersControllers.js';
 import { protect, protectAdmin, optionalAuth } from '../middlewares/auth.js';
 
 const router = express.Router();
