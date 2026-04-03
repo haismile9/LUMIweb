@@ -5,8 +5,8 @@ import {
   revokeAdminSessionById as revokeAdminSessionByIdService,
   revokeAllAdminSessionsByUserId,
   getCurrentAdmin,
-} from "../services/adminAuthService.js";
-import { serviceErrorToHttp } from "../services/serviceError.js";
+} from "../../services/adminAuthService.js";
+import { serviceErrorToHttp } from "../../services/serviceError.js";
 
 const getRequestMeta = (req) => ({
   userAgent: req.headers["user-agent"] || "Unknown",

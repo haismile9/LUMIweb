@@ -1,6 +1,74 @@
 import prisma from '../../config/db.js';
 
 /**
+ * @desc    Lấy tất cả pages (Admin)
+ * @route   GET /api/pages
+ * @access  Admin
+ */
+export const getAllPages = async (req, res) => {
+    try {
+        const {
+            page = 1,
+            limit = 20,
+            status,
+            search,
+        } = req.query;
+
+        const skip = (parseInt(page) - 1) * parseInt(limit);
+
+        const where = {};
+
+        if (status) {
+            where.status = status;
+        }
+
+        if (search) {
+            where.OR = [
+                { title: { contains: search, mode: 'insensitive' } },
+                { body: { contains: search, mode: 'insensitive' } },
+            ];
+        }
+
+        const [pages, total] = await Promise.all([
+            prisma.page.findMany({
+                where,
+                skip,
+                take: parseInt(limit),
+                orderBy: { createdAt: 'desc' },
+                select: {
+                    id: true,
+                    title: true,
+                    handle: true,
+                    bodySummary: true,
+                    status: true,
+                    seoTitle: true,
+                    seoDescription: true,
+                    createdAt: true,
+                    updatedAt: true,
+                },
+            }),
+            prisma.page.count({ where }),
+        ]);
+
+        res.status(200).json({
+            data: pages,
+            pagination: {
+                page: parseInt(page),
+                limit: parseInt(limit),
+                total,
+                totalPages: Math.ceil(total / parseInt(limit)),
+            },
+        });
+    } catch (error) {
+        console.error('Error fetching pages:', error);
+        res.status(500).json({
+            message: 'Internal server error',
+            error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+        });
+    }
+};
+
+/**
  * @desc    Lấy page theo ID (Admin)
  * @route   GET /api/pages/id/:id
  * @access  Admin

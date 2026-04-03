@@ -66,6 +66,7 @@ export const getCoupons = async (req, res) => {
                 pages: Math.ceil(total / parseInt(limit)),
             },
         });
+
     } catch (error) {
         console.error('Get coupons error:', error);
         res.status(500).json({ success: false, message: error.message });

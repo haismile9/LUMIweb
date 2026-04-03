@@ -10,7 +10,7 @@ import {
     updateCoupon,
     deleteCoupon,
 } from '../controllers/admin/couponsControllers.js';
-import { protect, optionalAuth, protectAdmin } from '../middlewares/auth.js';
+import { optionalAuth, protectAdmin } from '../middlewares/auth.js';
 
 const router = express.Router();
 

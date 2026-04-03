@@ -7,7 +7,7 @@ import {
   getAdminSessionsList,
   revokeAdminSessionById,
   revokeAllAdminSessionsHandler,
-} from "../controllers/adminControllers.js";
+} from "../controllers/admin/adminControllers.js";
 
 const router = express.Router();
 
