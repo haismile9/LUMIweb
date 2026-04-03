@@ -129,10 +129,14 @@ export const loginUser = async ({
   ipAddress,
   sessionCartId,
   userCartId,
-}) => {
+ }) => {
   if (!email || !password) {
     throw createServiceError("VALIDATION_ERROR", "Vui lòng điền email và password");
   }
+
+  // Sanitize userAgent and ipAddress nếu cần để tránh injection
+  const sanitizedUserAgent = (userAgent || "Unknown").substring(0, 255);
+  const sanitizedIpAddress = (ipAddress || "Unknown").substring(0, 45);
 
   const user = await prisma.user.findUnique({
     where: { email },
@@ -169,8 +173,8 @@ export const loginUser = async ({
   }
 
   const { accessToken, refreshToken, expiresIn } = await generateTokenPair(user, {
-    userAgent: userAgent || "Unknown",
-    ipAddress: ipAddress || "Unknown",
+    userAgent: sanitizedUserAgent,
+    ipAddress: sanitizedIpAddress,
   });
 
   await storeRefreshToken(user.id, refreshToken);
@@ -188,6 +192,15 @@ export const loginUser = async ({
       console.warn("[loginUser] Failed to merge guest cart:", mergeError.message);
     }
   }
+
+  // Log security event for audit trail
+  console.info("[loginUser] User logged in successfully", {
+    userId: user.id,
+    email: user.email,
+    ipAddress: sanitizedIpAddress,
+    hasCart: !!sessionCartId,
+    timestamp: new Date().toISOString(),
+  });
 
   const { password: _password, ...userWithoutPassword } = user;
 
@@ -354,7 +367,7 @@ export const updateUserProfile = async ({
   name,
   email,
   phone,
-}) => {
+ }) => {
   const isEmailChanged = email && email !== currentEmail;
 
   if (email && email !== currentEmail) {
@@ -569,3 +582,97 @@ export const revokeUserSession = async ({ sessionId, userId }) => {
 
   return { message: "Session đã được thu hồi" };
 };
+
+
+
+export const loginWithGoogle = async ({ idToken, userAgent, ipAddress, sessionCartId, userCartId }) => {
+  // Xác thực idToken với Google và lấy thông tin user
+  const googleUser = await verifyGoogleIdToken(idToken);
+  if (!googleUser) {
+    throw createServiceError("INVALID_TOKEN", "Google ID token không hợp lệ");
+  }
+
+  // Tìm hoặc tạo user trong database (atomic operation using upsert)
+  // Fix: Use upsert to prevent race condition with concurrent requests
+  const user = await prisma.user.upsert({
+    where: { email: googleUser.email },
+    update: {
+      // Cập nhật name và avatar nếu user đã tồn tại
+      name: googleUser.name,
+      avatar: googleUser.picture,
+    },
+    create: {
+      email: googleUser.email,
+      name: googleUser.name,
+      avatar: googleUser.picture,
+      role: "CUSTOMER",
+      status: "ACTIVE",
+      emailVerified: new Date(),
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      avatar: true,
+      role: true,
+      status: true,
+      emailVerified: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  // Fix: Check user status after upsert - prevent disabled accounts from logging in
+  if (user.status === "INACTIVE") {
+    throw createServiceError("FORBIDDEN", "Tài khoản đã bị vô hiệu hóa");
+  }
+
+  if (user.status === "SUSPENDED") {
+    throw createServiceError("FORBIDDEN", "Tài khoản đã bị tạm khóa");
+  }
+
+  // Sanitize userAgent and ipAddress
+  const sanitizedUserAgent = (userAgent || "Unknown").substring(0, 255);
+  const sanitizedIpAddress = (ipAddress || "Unknown").substring(0, 45);
+
+  // Tạo token pair và lưu refresh token
+  const { accessToken, refreshToken, expiresIn } = await generateTokenPair(user, {
+    userAgent: sanitizedUserAgent,
+    ipAddress: sanitizedIpAddress,
+  });
+
+  await storeRefreshToken(user.id, refreshToken);
+
+  // Merge cart nếu có 
+  let mergedCartId = null;
+  if (sessionCartId) {
+    try {
+      mergedCartId = await mergeSessionCartOnLogin({
+        userId: user.id,
+        sessionCartId,
+        userCartId,
+      });
+    } catch (mergeError) {
+      // Cart merge không critical - không block login
+      console.warn("[loginWithGoogle] Failed to merge guest cart:", mergeError.message);
+    } 
+  }
+
+  // Log security event for audit trail
+  console.info("[loginWithGoogle] User logged in successfully", {
+    userId: user.id,
+    email: user.email,
+    ipAddress: sanitizedIpAddress,
+    hasCart: !!sessionCartId,
+    timestamp: new Date().toISOString(),
+  });
+
+  return {
+    message: "Đăng nhập bằng Google thành công",
+    accessToken,
+    refreshToken,
+    expiresIn,
+    user,
+    mergedCartId,
+  };
+}

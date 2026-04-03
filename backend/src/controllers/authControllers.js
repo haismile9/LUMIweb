@@ -12,6 +12,7 @@ import {
   updateUserProfile,
   changeUserPassword,
   revokeUserSession,
+  loginWithGoogle,
 } from "../services/authService.js";
 import { serviceErrorToHttp } from "../services/serviceError.js";
 
@@ -127,4 +128,15 @@ export const revokeSession = async (req, res) =>
   sendServiceResponse(
     res,
     revokeUserSession({ sessionId: req.params.id, userId: req.user.id })
+  );
+
+export const loginwithGoogle = async (req, res) =>
+  sendServiceResponse(
+    res,
+    loginWithGoogle({
+      idToken: req.body.idToken || req.body.token,
+      sessionCartId: req.body.sessionCartId || req.body.cartId,
+      userCartId: req.body.userCartId,
+      ...getRequestMeta(req),
+    })
   );
