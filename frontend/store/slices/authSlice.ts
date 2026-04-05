@@ -47,6 +47,28 @@ export const loginUser = createAsyncThunk(
   }
 );
 
+export const loginWithGoogleUser = createAsyncThunk(
+  'auth/loginWithGoogle',
+  async ({ idToken }: { idToken: string }, { rejectWithValue }) => {
+    try {
+      const sessionCartId =
+        (typeof window !== 'undefined' &&
+          (localStorage.getItem('lumi_cart_id') || localStorage.getItem('cartId'))) ||
+        null;
+
+      const data: any = await authApi.loginWithGoogle(idToken, { sessionCartId });
+
+      if (data?.mergedCartId && typeof window !== 'undefined') {
+        localStorage.setItem('lumi_cart_id', data.mergedCartId);
+      }
+
+      return data;
+    } catch (error: any) {
+      return rejectWithValue(error.message || 'Google login failed');
+    }
+  }
+);
+
 export const fetchCurrentUser = createAsyncThunk(
   'auth/fetchCurrentUser',
   async (_, { getState, rejectWithValue }) => {
@@ -110,6 +132,20 @@ const authSlice = createSlice({
         state.error = null;
       })
       .addCase(loginUser.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(loginWithGoogleUser.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(loginWithGoogleUser.fulfilled, (state, action) => {
+        state.loading = false;
+        state.token = action.payload.token || action.payload.accessToken;
+        state.user = action.payload.user;
+        state.error = null;
+      })
+      .addCase(loginWithGoogleUser.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
       });

@@ -219,6 +219,7 @@ export const addCartItem = async (req, res) => {
   try {
     const { cartId } = req.params;
     const { productId, variantId, quantity } = req.body;
+    const userId = req.user?.id;
 
     // Validate input
     if (!productId || !quantity || quantity < 1) {
@@ -232,6 +233,22 @@ export const addCartItem = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'VariantId is required',
+      });
+    }
+
+    // Ensure cart exists before creating cart item to avoid FK constraint errors.
+    const cart = await prisma.cart.findUnique({ where: { id: cartId } });
+    if (!cart) {
+      return res.status(404).json({
+        success: false,
+        message: 'Cart not found. Please create/get cart again.',
+      });
+    }
+
+    if (!canAccessCart(cart, userId)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden',
       });
     }
 
@@ -322,7 +339,7 @@ export const addCartItem = async (req, res) => {
     });
 
     // Get updated cart
-    const cart = await prisma.cart.findUnique({
+    const updatedCart = await prisma.cart.findUnique({
       where: { id: cartId },
       include: {
         items: {
@@ -340,7 +357,7 @@ export const addCartItem = async (req, res) => {
 
     res.json({
       success: true,
-      data: formatCartResponse(cart),
+      data: formatCartResponse(updatedCart),
     });
   } catch (error) {
     console.error('Add cart item error:', error);

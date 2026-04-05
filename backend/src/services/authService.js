@@ -1,6 +1,7 @@
 import prisma from "../config/db.js";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import { OAuth2Client } from "google-auth-library";
 import { sendPasswordResetEmail, sendVerificationEmail } from "./emailService.js";
 import {
   generateTokenPair,
@@ -13,6 +14,45 @@ import getRedisClient from "../config/redis.js";
 
 
 const generateResetToken = () => crypto.randomBytes(32).toString("hex");
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+const verifyGoogleIdToken = async (idToken) => {
+  if (!process.env.GOOGLE_CLIENT_ID) {
+    throw createServiceError("SERVER_ERROR", "Thiếu cấu hình GOOGLE_CLIENT_ID");
+  }
+
+  if (!idToken) {
+    throw createServiceError("VALIDATION_ERROR", "Google ID token là bắt buộc");
+  }
+
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    const payload = ticket.getPayload();
+    if (!payload?.email || !payload?.name) {
+      return null;
+    }
+
+    if (payload.email_verified === false) {
+      throw createServiceError("FORBIDDEN", "Email Google chưa được xác minh");
+    }
+
+    return {
+      email: payload.email,
+      name: payload.name,
+      picture: payload.picture || null,
+      sub: payload.sub,
+    };
+  } catch (error) {
+    if (error?.code && error?.message) {
+      throw error;
+    }
+    return null;
+  }
+};
 
 export const registerUser = async ({ name, email, password, userAgent, ipAddress }) => {
   if (!email || !password) {
@@ -592,6 +632,9 @@ export const loginWithGoogle = async ({ idToken, userAgent, ipAddress, sessionCa
     throw createServiceError("INVALID_TOKEN", "Google ID token không hợp lệ");
   }
 
+  // Prisma schema currently requires password, so generate a random hash for new Google users.
+  const generatedPasswordHash = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10);
+
   // Tìm hoặc tạo user trong database (atomic operation using upsert)
   // Fix: Use upsert to prevent race condition with concurrent requests
   const user = await prisma.user.upsert({
@@ -605,6 +648,7 @@ export const loginWithGoogle = async ({ idToken, userAgent, ipAddress, sessionCa
       email: googleUser.email,
       name: googleUser.name,
       avatar: googleUser.picture,
+      password: generatedPasswordHash,
       role: "CUSTOMER",
       status: "ACTIVE",
       emailVerified: new Date(),

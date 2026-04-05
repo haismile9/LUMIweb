@@ -11,6 +11,7 @@ import { Header } from '../components/layout/header';
 import dynamic from 'next/dynamic';
 import { V0Provider } from '../lib/context';
 import { cn } from '../lib/utils';
+import { GoogleOAuthProvider } from "@react-oauth/google";
 
 const V0Setup = dynamic(() => import('@/components/v0-setup'));
 
@@ -53,6 +54,8 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+
   const [collections, cmsPages] = await Promise.all([
     getCollections(),
     getCMSPages()
@@ -69,7 +72,13 @@ export default async function RootLayout({
             <NuqsAdapter>
               <main data-vaul-drawer-wrapper="true">
                 <Header collections={collections} cmsPages={cmsPages} />
-                {children}
+                {googleClientId ? (
+                  <GoogleOAuthProvider clientId={googleClientId}>
+                    {children}
+                  </GoogleOAuthProvider>
+                ) : (
+                  children
+                )}
               </main>
               {isDevelopment && <DebugGrid />}
               <Toaster closeButton position="bottom-right" />

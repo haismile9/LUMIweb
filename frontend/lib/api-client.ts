@@ -102,6 +102,23 @@ export const authApi = {
     });
   },
 
+  // Login with Google ID token
+  loginWithGoogle: async (
+    idToken: string,
+    options?: { sessionCartId?: string | null; userCartId?: string | null }
+  ) => {
+    const payload = {
+      idToken,
+      ...(options?.sessionCartId ? { sessionCartId: options.sessionCartId } : {}),
+      ...(options?.userCartId ? { userCartId: options.userCartId } : {}),
+    };
+
+    return apiRequest('/auth/login-google', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
   // Register
   register: async (data: { email: string; password: string; name: string; phone?: string }) => {
     return apiRequest('/auth/register', {

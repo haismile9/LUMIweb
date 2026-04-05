@@ -5,3 +5,9 @@ export const sortOptions = [
   { label: 'Oldest', value: 'oldest' },
 ];
 
+// Shared catalog constants used by shop/product pages.
+export const storeCatalog = {
+  // Must match root-collection check in app/shop/components/product-list.tsx
+  rootCategoryId: 'joyco-root',
+};
+
