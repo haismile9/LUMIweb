@@ -73,7 +73,7 @@ export default function RegisterPage() {
       <Card className="w-full max-w-5xl overflow-hidden border-0 shadow-2xl">
         <div className="grid md:grid-cols-2">
           <div className="hidden md:block min-h-[640px] bg-white p-4 md:p-5">
-            <div className="relative h-full overflow-hidden rounded-3xl">
+            <div className="relative h-full overflow-hidden rounded-3xl"> 
               <Image
                 src="/Banner_register.jpg"
                 alt="LUMI Eyewear"

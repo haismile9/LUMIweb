@@ -1,5 +1,6 @@
 const nextConfig = {
   /* config options here */
+  output: 'standalone',
   experimental: {
     inlineCss: true,
     useCache: true,

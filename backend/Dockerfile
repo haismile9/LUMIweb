@@ -25,6 +25,10 @@ RUN npm ci
 # Copy source code
 COPY . .
 
+# Prisma reads DATABASE_URL at generate time. Provide a safe default for image builds.
+ARG DATABASE_URL="postgresql://postgres:postgres@localhost:5432/lumi"
+ENV DATABASE_URL=${DATABASE_URL}
+
 # Generate Prisma Client
 RUN npx prisma generate
 
