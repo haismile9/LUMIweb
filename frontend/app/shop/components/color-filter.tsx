@@ -24,7 +24,7 @@ export function ColorFilter({ products = [], className }: ColorFilterProps) {
     (atLeastOneColor || isLoading) && (
       <div className={cn('px-3 py-4 rounded-md bg-muted', className)}>
         <h3 className="mb-4 font-semibold">
-          Color {colorCount > 0 && <span className="text-foreground/50">({colorCount})</span>}
+          Màu sắc {colorCount > 0 && <span className="text-foreground/50">({colorCount})</span>}
         </h3>
         {isLoading ? (
           <ColorSwatchSkeleton count={4} />

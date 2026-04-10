@@ -4,7 +4,7 @@ import { LatestProductCard } from '@/components/products/latest-product-card';
 import { Badge } from '@/components/ui/badge';
 import { getCollectionProducts, getCollections, getProducts } from '@/lib/api';
 import { getLabelPosition } from '../lib/utils';
-import { Product } from '../lib/shopify/types';
+import { Product } from '@/lib/api/types';
 
 export default async function Home() {
   const collections = await getCollections();

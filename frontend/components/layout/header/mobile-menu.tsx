@@ -10,13 +10,14 @@ import { SidebarLinks } from '../sidebar/product-sidebar-links';
 import { ShopLinks } from '../shop-links';
 import { Collection } from '@/lib/api/types';
 import { useBodyScrollLock } from '@/lib/hooks/use-body-scroll-lock';
+import { Menu } from 'lucide-react';
+
 
 interface MobileMenuProps {
   collections: Collection[];
-  cmsPages?: any[];
 }
 
-export default function MobileMenu({ collections, cmsPages = [] }: MobileMenuProps) {
+export default function MobileMenu({ collections }: MobileMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
   const openMobileMenu = () => setIsOpen(true);
@@ -47,9 +48,9 @@ export default function MobileMenu({ collections, cmsPages = [] }: MobileMenuPro
         aria-label="Open mobile menu"
         variant="secondary"
         size="sm"
-        className="uppercase md:hidden"
+        className="md:hidden"
       >
-        Menu
+      <Menu className="ml-2" />
       </Button>
 
       <AnimatePresence>
@@ -76,9 +77,8 @@ export default function MobileMenu({ collections, cmsPages = [] }: MobileMenuPro
             >
               <div className="flex flex-col p-3 w-full rounded bg-muted md:p-4">
                 <div className="flex justify-between items-baseline pl-2 mb-10">
-                  <p className="text-2xl font-semibold">Menu</p>
                   <Button size="sm" variant="ghost" aria-label="Close cart" onClick={closeMobileMenu}>
-                    Close
+                    Đóng
                   </Button>
                 </div>
 
@@ -89,7 +89,7 @@ export default function MobileMenu({ collections, cmsPages = [] }: MobileMenuPro
                       size="sm"
                       variant="secondary"
                       onClick={closeMobileMenu}
-                      className="justify-start uppercase bg-background/50"
+                      className="justify-start bg-background/50"
                       asChild
                     >
                       <Link href={item.href} prefetch>
@@ -97,23 +97,9 @@ export default function MobileMenu({ collections, cmsPages = [] }: MobileMenuPro
                       </Link>
                     </Button>
                   ))}
-                  {cmsPages.map((page: any) => (
-                    <Button
-                      key={page.id}
-                      size="sm"
-                      variant="secondary"
-                      onClick={closeMobileMenu}
-                      className="justify-start bg-background/50"
-                      asChild
-                    >
-                      <Link href={`/pages/${page.handle}`} prefetch>
-                        {page.title}
-                      </Link>
-                    </Button>
-                  ))}
                 </nav>
 
-                <ShopLinks label="Categories" collections={collections} />
+                <ShopLinks label="Danh mục" collections={collections} />
 
                 <div className="mt-auto mb-6 text-sm leading-tight opacity-50">
                   <p className="italic">Refined. Minimal. Never boring.</p>

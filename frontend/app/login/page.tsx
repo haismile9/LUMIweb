@@ -37,7 +37,7 @@ export default function LoginPage() {
       router.push('/');
     } catch (err: any) {
       console.error('❌ Login failed:', err);
-      setError(err || 'An error occurred during login');
+      setError(err || 'Đã xảy ra lỗi trong quá trình đăng nhập');
     } finally {
       setLoading(false);
     }

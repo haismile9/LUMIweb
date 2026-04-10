@@ -1,5 +1,5 @@
 # Backend Production Dockerfile
-FROM node:18-alpine AS base
+FROM node:22-alpine AS base
 
 # Install dependencies only when needed
 FROM base AS deps
@@ -29,6 +29,10 @@ COPY . .
 ARG DATABASE_URL="postgresql://postgres:postgres@localhost:5432/lumi"
 ENV DATABASE_URL=${DATABASE_URL}
 
+# Allow overriding service port at image build/runtime if needed.
+ARG PORT=5002
+ENV PORT=${PORT}
+
 # Generate Prisma Client
 RUN npx prisma generate
 
@@ -56,7 +60,7 @@ RUN mkdir -p /app/public/uploads && chown -R backend:nodejs /app/public/uploads
 USER backend
 
 # Expose port
-EXPOSE 5002
+EXPOSE ${PORT}
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \

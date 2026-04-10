@@ -25,19 +25,19 @@ export function MobileFilters({ collections, className }: MobileFiltersProps) {
   return (
     <div className="pt-top-spacing bg-background md:hidden overflow-x-clip">
       <Drawer>
-        {/* 3 main items: Filters, Results count, Sort by */}
+        {/* 3 mục chính: Bộ lọc, số lượng kết quả, sắp xếp */}
         <div className="grid grid-cols-3 items-center px-4 py-3">
-          {/* Filters */}
+          {/* Bộ lọc */}
           <DrawerTrigger asChild>
             <Button variant="ghost" size="sm" className="justify-self-start text-sm font-semibold text-foreground">
-              Filters {filterCount > 0 && <span className="text-foreground/50">({filterCount})</span>}
+              Bộ lọc {filterCount > 0 && <span className="text-foreground/50">({filterCount})</span>}
             </Button>
           </DrawerTrigger>
 
-          {/* Results count */}
+          {/* Số lượng kết quả */}
           <ResultsCount count={products.length} />
 
-          {/* Sort by */}
+          {/* Sắp xếp */}
           <SortDropdown className="justify-self-end" />
         </div>
 
@@ -45,7 +45,7 @@ export function MobileFilters({ collections, className }: MobileFiltersProps) {
         <DrawerContent className={cn('h-[80vh]', className)}>
           <DrawerHeader className="flex justify-between items-center">
             <DrawerTitle>
-              Filters {filterCount > 0 && <span className="text-muted-foreground">({filterCount})</span>}
+              Bộ lọc {filterCount > 0 && <span className="text-muted-foreground">({filterCount})</span>}
             </DrawerTitle>
             <Button
               size="sm"
@@ -58,7 +58,7 @@ export function MobileFilters({ collections, className }: MobileFiltersProps) {
               asChild={filterCount > 0}
             >
               <Link href="/shop" prefetch>
-                Clear
+                Xóa bộ lọc
               </Link>
             </Button>
           </DrawerHeader>

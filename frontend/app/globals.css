@@ -32,8 +32,8 @@
   --spacing-fold: var(--height-fold);
 
   /* Fonts */
-  --font-family-sans: var(--font-geist-sans), sans-serif;
-  --font-family-mono: var(--font-geist-mono), monospace;
+  --font-family-sans: var(--font-plus-jakarta-sans), sans-serif;
+  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 
   /* Line Heights */
   --text-xs--line-height: 1.2;
@@ -133,6 +133,19 @@
 }
 
 @layer utilities {
+  .plus-jakarta-sans-default {
+    font-family: var(--font-plus-jakarta-sans), sans-serif;
+    font-optical-sizing: auto;
+    font-style: normal;
+  }
+
+  .playwrite-ie-display {
+    font-family: var(--font-playwrite-ie), cursive;
+    font-optical-sizing: auto;
+    font-style: normal;
+    font-weight: 400;
+  }
+
   .base-grid {
     display: grid;
     grid-template-columns: repeat(12, 1fr);

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Playwrite_IE, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { Toaster } from 'sonner';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
@@ -33,20 +33,21 @@ async function getCMSPages() {
   }
 }
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: '--font-plus-jakarta-sans',
   subsets: ['latin'],
 });
 
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
+const playwriteIE = Playwrite_IE({
+  variable: '--font-playwrite-ie',
   subsets: ['latin'],
+  weight: ['100', '200', '300', '400'],
 });
 
 export const metadata: Metadata = {
-  title: 'LUMI Store',
-  description: 'LUMI Store, your one-stop shop for all your needs.',
-    generator: 'v0.app'
+  title: 'LUMI Eyewear',
+  description: 'LUMI Eyewear - cửa hàng kính thời trang tinh gọn, hiện đại và dễ đeo mỗi ngày.',
+  generator: 'v0.app'
 };
 
 export default async function RootLayout({
@@ -62,16 +63,16 @@ export default async function RootLayout({
   ]);
 
   return (
-    <html lang="en">
+    <html lang="vi">
       <body
-        className={cn(geistSans.variable, geistMono.variable, 'antialiased min-h-screen', { 'is-v0': isV0 })}
+        className={cn(plusJakartaSans.variable, playwriteIE.variable, 'antialiased min-h-screen', { 'is-v0': isV0 })}
         suppressHydrationWarning
       >
         <V0Provider isV0={isV0}>
           <ReduxProvider>
             <NuqsAdapter>
               <main data-vaul-drawer-wrapper="true">
-                <Header collections={collections} cmsPages={cmsPages} />
+                <Header collections={collections} />
                 {googleClientId ? (
                   <GoogleOAuthProvider clientId={googleClientId}>
                     {children}

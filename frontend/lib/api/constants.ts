@@ -1,8 +1,8 @@
 export const sortOptions = [
-  { label: 'Price-Low', value: 'price-asc' },
-  { label: 'Price-High', value: 'price-desc' },
-  { label: 'Newest', value: 'newest' },
-  { label: 'Oldest', value: 'oldest' },
+  { label: 'Giá thấp đến cao', value: 'price-asc' },
+  { label: 'Giá cao đến thấp', value: 'price-desc' },
+  { label: 'Mới nhất', value: 'newest' },
+  { label: 'Cũ nhất', value: 'oldest' },
 ];
 
 // Shared catalog constants used by shop/product pages.

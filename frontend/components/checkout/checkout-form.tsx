@@ -281,7 +281,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
           const paymentResponse = await backendAPI.createVNPayPayment({
             orderId: order.id,
             amount: parseFloat(order.total),
-            orderInfo: `Thanh toan don hang ${order.orderNumber}`,
+            orderInfo: `Thanh toán đơn hàng ${order.orderNumber}`,
             returnUrl: `${window.location.origin}/checkout/result?method=vnpay`,
           });
           
@@ -304,7 +304,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
           const paymentResponse = await backendAPI.createMoMoPayment({
             orderId: order.id,
             amount: parseFloat(order.total),
-            orderInfo: `Thanh toan don hang ${order.orderNumber}`,
+            orderInfo: `Thanh toán đơn hàng ${order.orderNumber}`,
             returnUrl: `${window.location.origin}/checkout/result?method=momo`,
           });
           
@@ -346,16 +346,16 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
             return;
           }
 
-          throw new Error('Khong the tao phien thanh toan SePay');
+          throw new Error('Không thể tạo phiên thanh toán SePay');
         } catch (paymentErr: any) {
           console.error('SePay payment error:', paymentErr);
-          toast.error('Loi tao thanh toan SePay. Don hang da duoc tao, vui long thanh toan sau.');
+          toast.error('Lỗi tạo thanh toán SePay. Đơn hàng đã được tạo, vui lòng thanh toán sau.');
           router.replace(`/order-success/${order.orderNumber}`);
           return;
         }
       }
 
-      // For COD and bank transfer, redirect to success page
+      // Với COD và chuyển khoản, chuyển tới trang thành công
       router.replace(`/order-success/${order.orderNumber}`);
     } catch (err: any) {
       console.error('Error creating order:', err);
@@ -864,7 +864,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                     {item.variant && (
                       <p className="text-xs text-gray-600">{item.variant.title}</p>
                     )}
-                    <p className="text-xs text-gray-600">Qty: {item.quantity}</p>
+                    <p className="text-xs text-gray-600">SL: {item.quantity}</p>
                   </div>
                   <div className="text-right flex-shrink-0">
                     <p className="font-medium text-sm">

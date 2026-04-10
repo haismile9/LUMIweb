@@ -62,7 +62,7 @@ export default function RegisterPage() {
       }
       router.refresh();
     } catch (err: any) {
-      setError(err.message || 'An error occurred during registration');
+      setError(err.message || 'Đã xảy ra lỗi trong quá trình đăng ký');
     } finally {
       setLoading(false);
     }

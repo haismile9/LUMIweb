@@ -7,8 +7,8 @@ import { ProductGrid } from './components/product-grid';
 import { ProductCardSkeleton } from './components/product-card-skeleton';
 
 export const metadata: Metadata = {
-  title: 'LUMI Store | Shop',
-  description: 'LUMI Store, your one-stop shop for all your needs.',
+  title: 'LUMI Eyewear | Cửa hàng',
+  description: 'Khám phá các mẫu kính Lumieyewear với thiết kế tinh gọn, hiện đại và dễ phối đồ.',
 };
 
 // Enable ISR with 1 minute revalidation

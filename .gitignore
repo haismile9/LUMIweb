@@ -106,3 +106,8 @@ cleanup-*.log
 .turbo
 *.tgz
 .yarn/
+docker-compose.production.yml
+docker-compose.production.yml
+admin/Dockerfile
+backend/Dockerfile
+frontend/Dockerfile

@@ -26,8 +26,8 @@ const CartItems = ({ closeCart }: { closeCart: () => void }) => {
   return (
     <div className="flex flex-col justify-between h-full overflow-hidden">
       <CartContainer className="flex justify-between text-sm text-muted-foreground">
-        <span>Products</span>
-        <span>{cart.items.length} items</span>
+        <span>Sản phẩm</span>
+        <span>{cart.items.length} món</span>
       </CartContainer>
       <div className="relative flex-1 min-h-0 py-4 overflow-x-hidden">
         <CartContainer className="overflow-y-auto flex flex-col gap-y-3 h-full scrollbar-hide">
@@ -48,15 +48,15 @@ const CartItems = ({ closeCart }: { closeCart: () => void }) => {
       <CartContainer>
         <div className="py-4 text-sm text-foreground/50 shrink-0">
           <div className="flex justify-between items-center pb-1 mb-3 border-b border-muted-foreground/20">
-            <p>Taxes</p>
-            <p className="text-right">Calculated at checkout</p>
+            <p>Thuế</p>
+            <p className="text-right">Tính ở bước thanh toán</p>
           </div>
           <div className="flex justify-between items-center pt-1 pb-1 mb-3 border-b border-muted-foreground/20">
-            <p>Shipping</p>
-            <p className="text-right">Calculated at checkout</p>
+            <p>Vận chuyển</p>
+            <p className="text-right">Tính ở bước thanh toán</p>
           </div>
           <div className="flex justify-between items-center pt-1 pb-1 mb-1.5 text-lg font-semibold">
-            <p>Total</p>
+            <p>Tổng cộng</p>
             <p className="text-base text-right text-foreground">
               {formatPrice(cart.totalPrice.toString(), 'VND')}
             </p>
@@ -120,8 +120,8 @@ export default function CartModal() {
                 <PlusCircleIcon className="size-6 text-muted-foreground" />
               </div>
               <div className="flex flex-col flex-1 gap-2 justify-center 2xl:gap-3">
-                <span className="text-lg font-semibold 2xl:text-xl">Cart is empty</span>
-                <p className="text-sm text-muted-foreground hover:underline">Start shopping to get started</p>
+                <span className="text-lg font-semibold 2xl:text-xl">Giỏ hàng trống</span>
+                <p className="text-sm text-muted-foreground hover:underline">Bắt đầu mua sắm để thêm sản phẩm vào giỏ</p>
               </div>
             </div>
           </Link>
@@ -134,8 +134,8 @@ export default function CartModal() {
 
   return (
     <>
-      <Button aria-label="Open cart" onClick={openCart} className="uppercase" size={'sm'}>
-        <span className="max-md:hidden">cart</span> ({cart?.totalItems || 0})
+      <Button aria-label="Open cart" onClick={openCart}  size={'sm'}>
+        <span className="max-md:hidden">giỏ hàng</span> ({cart?.totalItems || 0})
       </Button>
       <AnimatePresence>
         {isOpen && (
@@ -161,9 +161,9 @@ export default function CartModal() {
             >
               <div className="flex flex-col py-3 w-full rounded bg-muted md:py-4">
                 <CartContainer className="flex justify-between items-baseline mb-10">
-                  <p className="text-2xl font-semibold">Cart</p>
+                  <p className="text-2xl font-semibold">Giỏ hàng</p>
                   <Button size="sm" variant="ghost" aria-label="Close cart" onClick={closeCart}>
-                    Close
+                    Đóng
                   </Button>
                 </CartContainer>
 
@@ -211,7 +211,7 @@ function CheckoutButton({ closeCart }: { closeCart: () => void }) {
             <Loader size="default" />
           ) : (
             <div className="flex justify-between items-center w-full">
-              <span>Proceed to Checkout</span>
+              <span>Tiến hành thanh toán</span>
               <ArrowRight className="size-6" />
             </div>
           )}

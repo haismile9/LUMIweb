@@ -1,5 +1,5 @@
 # Frontend Production Dockerfile (Next.js)
-FROM node:18-alpine AS base
+FROM node:22-alpine AS base
 
 # Install dependencies only when needed
 FROM base AS deps
@@ -16,6 +16,10 @@ RUN corepack enable pnpm && pnpm install --frozen-lockfile
 FROM base AS builder
 WORKDIR /app
 
+# Build-time public envs for Next.js
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
@@ -31,6 +35,10 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+
+# Keep public envs available at runtime too
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 
 # Create a non-root user
 RUN addgroup --system --gid 1001 nodejs

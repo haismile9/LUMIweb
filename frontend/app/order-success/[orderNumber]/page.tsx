@@ -9,6 +9,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { CheckCircle } from 'lucide-react';
 
+const formatVnd = (value: string | number) =>
+  new Intl.NumberFormat('vi-VN', {
+    style: 'currency',
+    currency: 'VND',
+  }).format(Number(value) || 0);
+
 export default function OrderSuccessPage({ 
   params 
 }: { 
@@ -178,11 +184,9 @@ export default function OrderSuccessPage({
                   <p className="text-xs text-gray-600">Số lượng: {item.quantity}</p>
                 </div>
                 <div className="text-right flex-shrink-0 flex flex-col justify-center">
-                  <p className="font-medium text-sm">
-                    ${parseFloat(item.total).toFixed(2)}
-                  </p>
+                  <p className="font-medium text-sm">{formatVnd(item.total)}</p>
                   <p className="text-xs text-gray-600">
-                    ${parseFloat(item.price).toFixed(2)} × {item.quantity}
+                    {formatVnd(item.price)} × {item.quantity}
                   </p>
                 </div>
               </div>
@@ -195,27 +199,27 @@ export default function OrderSuccessPage({
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">Tạm tính:</span>
-              <span className="font-medium">${parseFloat(order.subtotal).toFixed(2)}</span>
+              <span className="font-medium">{formatVnd(order.subtotal)}</span>
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">Phí vận chuyển:</span>
-              <span className="font-medium">${parseFloat(order.shippingCost || 0).toFixed(2)}</span>
+              <span className="font-medium">{formatVnd(order.shippingCost || 0)}</span>
             </div>
             {order.tax > 0 && (
               <div className="flex justify-between text-sm">
                 <span className="text-gray-600">Thuế:</span>
-                <span className="font-medium">${parseFloat(order.tax).toFixed(2)}</span>
+                <span className="font-medium">{formatVnd(order.tax)}</span>
               </div>
             )}
             {order.discount > 0 && (
               <div className="flex justify-between text-sm text-green-600">
                 <span>Giảm giá:</span>
-                <span className="font-medium">-${parseFloat(order.discount).toFixed(2)}</span>
+                <span className="font-medium">-{formatVnd(order.discount)}</span>
               </div>
             )}
             <div className="flex justify-between text-lg font-bold border-t pt-2">
               <span>Tổng cộng:</span>
-              <span>${parseFloat(order.total).toFixed(2)}</span>
+              <span>{formatVnd(order.total)}</span>
             </div>
           </div>
         </div>
@@ -239,7 +243,7 @@ export default function OrderSuccessPage({
               <p><strong>Ngân hàng:</strong> Vietcombank</p>
               <p><strong>Số tài khoản:</strong> 1234567890</p>
               <p><strong>Chủ tài khoản:</strong> CÔNG TY TNHH LUMI</p>
-              <p><strong>Số tiền:</strong> ${parseFloat(order.total).toFixed(2)}</p>
+              <p><strong>Số tiền:</strong> {formatVnd(order.total)}</p>
               <p><strong>Nội dung:</strong> {order.orderNumber}</p>
             </div>
             <p className="text-xs">

@@ -20,7 +20,7 @@ export function ShopBreadcrumb({ collections, className }: ShopBreadcrumbProps) 
   const currentCollection = params.collection;
 
   const renderCategoryBreadcrumb = () => {
-    if (currentCollection === undefined) return 'All';
+    if (currentCollection === undefined) return 'Tất cả';
     const collection = collections.find(c => c.handle === currentCollection);
     return collection?.title;
   };
@@ -30,7 +30,7 @@ export function ShopBreadcrumb({ collections, className }: ShopBreadcrumbProps) 
       <BreadcrumbList>
         <BreadcrumbItem className="cursor-pointer text-foreground/50 hover:text-foreground/70">
           <BreadcrumbLink href="/shop" className="font-semibold">
-            Shop
+            Cửa hàng
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />

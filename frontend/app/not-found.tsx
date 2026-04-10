@@ -8,7 +8,7 @@ export default function NotFound() {
         <div className="text-center max-w-2xl mx-auto">
           <img 
             src="/LUMI404.svg" 
-            alt="404 Not Found" 
+            alt="Trang 404 không tìm thấy" 
             className="w-full max-w-lg mx-auto mb-8"
           />
           <p className="text-muted-foreground text-xl">

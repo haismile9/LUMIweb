@@ -19,7 +19,7 @@ export function CategoryFilter({ collections, className }: CategoryFilterProps) 
   return (
     <div className={cn('px-3 py-4 rounded-lg bg-muted', className)}>
       <h3 className="mb-4 font-semibold">
-        Categories {categoryCount > 0 && <span className="text-foreground/50">({categoryCount})</span>}
+        Danh mục {categoryCount > 0 && <span className="text-foreground/50">({categoryCount})</span>}
       </h3>
       <ul className="flex flex-col gap-1">
         {collections.map((collection, index) => {
@@ -33,7 +33,7 @@ export function CategoryFilter({ collections, className }: CategoryFilterProps) 
                 )}
                 href={`/shop/${collection.handle}`}
                 aria-pressed={isSelected}
-                aria-label={`Filter by category: ${collection.title}`}
+                aria-label={`Lọc theo danh mục: ${collection.title}`}
                 prefetch
               >
                 {collection.title}

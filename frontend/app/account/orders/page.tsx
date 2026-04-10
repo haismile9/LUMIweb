@@ -47,7 +47,7 @@ export default function OrdersPage() {
       const response = await apiFetch(`/orders/me?page=${page}&limit=${limit}`);
 
       if (!response.ok) {
-        throw new Error('Failed to fetch orders');
+        throw new Error('Không thể tải danh sách đơn hàng');
       }
 
       const data = await response.json();

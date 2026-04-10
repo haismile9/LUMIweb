@@ -66,7 +66,7 @@ function PaymentResultContent() {
         return;
       }
 
-      // No payment method detected
+      // Không phát hiện phương thức thanh toán
       setStatus('pending');
       setMessage('Không tìm thấy thông tin thanh toán.');
     };

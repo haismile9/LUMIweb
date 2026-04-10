@@ -9,7 +9,7 @@ interface ShopLinksProps {
   className?: string;
 }
 
-export function ShopLinks({ collections, label = 'Shop', align = 'left', className }: ShopLinksProps) {
+export function ShopLinks({ collections, label = 'Danh mục', align = 'left', className }: ShopLinksProps) {
   return (
     <div className={cn(align === 'right' ? 'text-right' : 'text-left', className)}>
       <h4 className="text-lg font-extrabold md:text-xl">{label}</h4>

@@ -1,5 +1,5 @@
 # Admin Production Dockerfile (Vite/React)
-FROM node:18-alpine AS base
+FROM node:22-alpine AS base
 
 # Install dependencies
 FROM base AS deps
@@ -11,6 +11,10 @@ RUN npm ci --only=production
 # Build application
 FROM base AS builder
 WORKDIR /app
+
+# Build-time envs for Vite client bundle
+ARG VITE_API_URL
+ENV VITE_API_URL=${VITE_API_URL}
 
 COPY package*.json ./
 RUN npm ci
@@ -98,6 +102,6 @@ EXPOSE 80
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD wget --quiet --tries=1 --spider http://localhost/health || exit 1
+    CMD wget --quiet --tries=1 --spider http://localhost/health || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

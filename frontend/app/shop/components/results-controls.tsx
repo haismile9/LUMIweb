@@ -18,10 +18,10 @@ export default function ResultsControls({
       {/* Breadcrumb */}
       <ShopBreadcrumb collections={collections} className="ml-1" />
 
-      {/* Results count */}
+      {/* Số lượng kết quả */}
       <ResultsCount count={products.length} />
 
-      {/* Sort dropdown */}
+      {/* Bộ sắp xếp */}
       <SortDropdown />
     </div>
   );
