@@ -1,12 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Heart } from 'lucide-react';
+import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { wishlistApi } from '@/lib/api-client';
 import { useAppSelector } from '@/store/hooks';
 import { useRouter } from 'next/navigation';
+import wishlistActiveIcon from '@/components/icons/Y2k/Wishlist-on.png';
+import wishlistInactiveIcon from '@/components/icons/Y2k/Wishlist-off.png';
 
 interface WishlistButtonProps {
   productId: string;
@@ -96,11 +98,12 @@ export function WishlistButton({
       )}
       aria-label={isInWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
     >
-      <Heart 
-        className={cn(
-          'h-5 w-5 transition-all',
-          isInWishlist && 'fill-current'
-        )} 
+      <Image
+        src={isInWishlist ? wishlistActiveIcon : wishlistInactiveIcon}
+        alt={isInWishlist ? 'In wishlist' : 'Add to wishlist'}
+        width={40}
+        height={40}
+        className="h-10 w-10 object-contain"
       />
       {showText && (
         <span className="ml-2">

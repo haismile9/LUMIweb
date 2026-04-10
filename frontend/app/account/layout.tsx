@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import Image from 'next/image';
 import { 
   User, 
   ShoppingBag, 
@@ -18,6 +19,7 @@ import { useRouter } from 'next/navigation';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { logout as logoutAction } from '@/store/slices/authSlice';
 import { authApi } from '@/lib/api-client';
+import wishlistActiveIcon from '@/components/icons/Y2k/Wishlist-on.png';
 
 const accountLinks = [
   {
@@ -38,7 +40,7 @@ const accountLinks = [
   {
     title: 'Yêu thích',
     href: '/account/wishlist',
-    icon: Heart,
+    icon: wishlistActiveIcon,
   },
   {
     title: 'Đánh giá',
@@ -89,7 +91,7 @@ export default function AccountLayout({
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 py-10">
       <div className="container mx-auto px-4 py-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold">Tài khoản của tôi</h1>
@@ -103,6 +105,7 @@ export default function AccountLayout({
               {accountLinks.map((link) => {
                 const Icon = link.icon;
                 const isActive = pathname === link.href || (link.href !== '/account' && pathname.startsWith(link.href));
+                const isImage = typeof Icon === 'object' && Icon !== null && 'src' in Icon;
                 
                 return (
                   <Link
@@ -115,7 +118,11 @@ export default function AccountLayout({
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                     )}
                   >
-                    <Icon className="h-4 w-4" />
+                    {isImage ? (
+                      <Image src={Icon} alt={link.title} width={24} height={24} className="h-4 w-4" />
+                    ) : (
+                      <Icon className="h-4 w-4" />
+                    )}
                     {link.title}
                   </Link>
                 );

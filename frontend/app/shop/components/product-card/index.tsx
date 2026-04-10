@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Product } from '@/lib/api/types';
 import { AddToCart, AddToCartButton } from '@/components/cart/add-to-cart';
 import { formatPrice } from '@/lib/api/utils';
@@ -8,6 +9,7 @@ import { ProductImage } from './product-image';
 import { Button } from '@/components/ui/button';
 import { ArrowRightIcon } from 'lucide-react';
 import { WishlistButton } from '@/components/products/wishlist-button';
+import arrowIcon from '@/components/icons/Y2k/Arrow-white.png';
 
 export const ProductCard = ({ product }: { product: Product }) => {
   const hasNoOptions = product.options.length === 0;
@@ -77,8 +79,8 @@ export const ProductCard = ({ product }: { product: Product }) => {
               <Button className="col-start-2" size="sm" variant="default" asChild>
                 <Link href={`/product/${product.handle}`}>
                   <div className="flex justify-between items-center w-full">
-                    <span>View Product</span>
-                    <ArrowRightIcon />
+                    <span>Xem chi tiết</span>
+                    <Image src={arrowIcon} alt="Arrow" width={50} height={50} />
                   </div>
                 </Link>
               </Button>

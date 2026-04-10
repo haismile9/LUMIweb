@@ -1,8 +1,8 @@
 // API client for admin dashboard
 import { toast } from 'sonner';
 
-const API_BASE_URL = 'http://127.0.0.1:5002/api';
-export const IMAGE_BASE_URL = 'http://127.0.0.1:5002';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+export const IMAGE_BASE_URL = API_BASE_URL.replace(/\/api\/?$/, '');
 
 // Helper to get full image URL
 export function getImageUrl(url: string): string {
