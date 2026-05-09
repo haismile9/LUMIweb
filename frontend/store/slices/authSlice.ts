@@ -40,7 +40,7 @@ export const loginUser = createAsyncThunk(
         localStorage.setItem('lumi_cart_id', data.mergedCartId);
       }
 
-      return data; // { token, user }
+      return data; // { accessToken, user, ... }
     } catch (error: any) {
       return rejectWithValue(error.message || 'Network error');
     }
@@ -73,13 +73,6 @@ export const fetchCurrentUser = createAsyncThunk(
   'auth/fetchCurrentUser',
   async (_, { getState, rejectWithValue }) => {
     try {
-      const state = getState() as { auth: AuthState };
-      const token = state.auth.token;
-
-      if (!token) {
-        return rejectWithValue('No token found');
-      }
-
       const data: any = await authApi.getMe();
       return data?.data || data; // User object
     } catch (error: any) {
@@ -127,7 +120,7 @@ const authSlice = createSlice({
       })
       .addCase(loginUser.fulfilled, (state, action) => {
         state.loading = false;
-        state.token = action.payload.token || action.payload.accessToken;
+        state.token = action.payload.accessToken || action.payload.token;
         state.user = action.payload.user;
         state.error = null;
       })
@@ -141,7 +134,7 @@ const authSlice = createSlice({
       })
       .addCase(loginWithGoogleUser.fulfilled, (state, action) => {
         state.loading = false;
-        state.token = action.payload.token || action.payload.accessToken;
+        state.token = action.payload.accessToken || action.payload.token;
         state.user = action.payload.user;
         state.error = null;
       })
@@ -163,7 +156,7 @@ const authSlice = createSlice({
       .addCase(fetchCurrentUser.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
-        // Clear token if user fetch fails (invalid token)
+        // Clear local state if fetch fails
         state.token = null;
         state.user = null;
       });
@@ -188,4 +181,3 @@ const authSlice = createSlice({
 
 export const { setCredentials, logout, clearError } = authSlice.actions;
 export default authSlice.reducer;
-

@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import cookieParser from 'cookie-parser';
 import authRoute from './routes/authRouters.js';
 import adminAuthRoute from './routes/admin/authRouters.js';
 import productsRoute from './routes/productsRouters.js';
@@ -32,6 +33,7 @@ import adminUsersRoute from './routes/admin/usersRouters.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { connectRedis } from './config/redis.js';
 import { validateEnv } from './config/envValidator.js';
+import { setupSwagger } from './config/swagger.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -55,6 +57,8 @@ const allowedOrigins = process.env.CORS_ORIGIN
         'http://localhost:3001',  // Admin (React SPA)
         'http://127.0.0.1:3000',
         'http://127.0.0.1:3001',
+        'http://localhost:5002',  // Swagger UI
+        'http://127.0.0.1:5002',  // Swagger UI
     ];
 
 app.use(cors({
@@ -71,6 +75,7 @@ app.use(cors({
     credentials: true,
 }));
 app.use(express.json());
+app.use(cookieParser());
 
 // Serve static files (uploaded images)
 app.use('/uploads', express.static(path.join(__dirname, '../public/uploads')));
@@ -102,6 +107,9 @@ app.use('/api/shipping-methods', shippingRoute);
 app.use('/api/shipping-methods', adminShippingRoute);
 app.use('/api/payments', paymentsRoute);
 app.use('/api/stats', adminStatsRoute);
+
+// Set up Swagger API Documentation
+setupSwagger(app);
 
 // Health check
 app.get('/health', (req, res) => {

@@ -243,6 +243,12 @@ export const productsAPI = {
       body: data,
     }),
 
+  updateVariants: (productId: string, variants: any[]) =>
+    apiCall<any>(`/products/${productId}/variants`, {
+      method: 'PUT',
+      body: JSON.stringify({ variants }),
+    }),
+
   delete: (id: string) =>
     apiCall<any>(`/products/${id}`, {
       method: 'DELETE',

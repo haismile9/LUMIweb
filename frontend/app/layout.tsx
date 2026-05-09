@@ -40,7 +40,6 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 
 const playwriteIE = Playwrite_IE({
   variable: '--font-playwrite-ie',
-  subsets: ['latin'],
   weight: ['100', '200', '300', '400'],
 });
 

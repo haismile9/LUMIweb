@@ -16,7 +16,8 @@ function logBackendError(message: string, ...args: unknown[]) {
 }
 
 // Helper to get auth token from Redux store (in-memory, faster and more reliable)
-const getToken = () => {
+// Helper to get auth token from Redux store or cookies
+const getToken = async () => {
   if (typeof window !== 'undefined') {
     try {
       // Try to get token from Redux Persist localStorage
@@ -31,18 +32,28 @@ const getToken = () => {
         }
       }
       
-      // Fallback: direct localStorage token (for backward compatibility)
+      // Fallback: direct localStorage token
       const directToken = localStorage.getItem('token');
       if (directToken) {
         return directToken;
       }
       return null;
     } catch (error) {
-      logBackendError('❌ [getToken] Error getting token:', error);
+      logBackendError('❌ [getToken] Error getting token from localStorage:', error);
+      return null;
+    }
+  } else {
+    // SERVER SIDE: Get token from cookies
+    try {
+      const { cookies } = await import('next/headers');
+      const cookieStore = await cookies();
+      const token = cookieStore.get('accessToken')?.value;
+      return token || null;
+    } catch (error) {
+      // This can happen in contexts where headers are not available
       return null;
     }
   }
-  return null;
 };
 
 // Generic fetch wrapper for backend API
@@ -52,7 +63,7 @@ async function backendFetch<T>(
 ): Promise<T> {
   try {
     const url = `${BACKEND_API_URL}${endpoint}`;
-    const token = getToken();
+    const token = await getToken();
     const requiresAuth = options?.requiresAuth ?? false;
     
     const headers: Record<string, string> = {
@@ -70,6 +81,7 @@ async function backendFetch<T>(
     const response = await fetch(url, {
       ...options,
       headers,
+      credentials: 'include',
       next: { revalidate: 5 }, // ISR - revalidate every 5 seconds for fresh data
     });
 

@@ -1,56 +1,10 @@
 import prisma from '../config/db.js';
+import cartService from '../services/cartService.js';
 
 function canAccessCart(cart, userId) {
-  if (!cart) {
-    return false;
-  }
-
-  if (!cart.userId) {
-    return true;
-  }
-
+  if (!cart) return false;
+  if (!cart.userId) return true;
   return Boolean(userId) && cart.userId === userId;
-}
-
-/**
- * Calculate cart totals
- */
-function calculateCartTotals(items) {
-  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
-  const totalPrice = items.reduce((sum, item) => {
-    const itemPrice = parseFloat(item.price) * item.quantity;
-    return sum + itemPrice;
-  }, 0);
-  
-  return { totalItems, totalPrice: totalPrice.toFixed(2) };
-}
-
-/**
- * Format cart response with totals
- */
-function formatCartResponse(cart) {
-  const { totalItems, totalPrice } = calculateCartTotals(cart.items);
-  
-  return {
-    id: cart.id,
-    sessionId: cart.sessionId,
-    userId: cart.userId,
-    items: cart.items.map(item => ({
-      id: item.id,
-      productId: item.productId,
-      variantId: item.variantId,
-      quantity: item.quantity,
-      price: parseFloat(item.price),
-      product: item.product,
-      variant: item.variant,
-      createdAt: item.createdAt,
-      updatedAt: item.updatedAt,
-    })),
-    totalItems,
-    totalPrice: parseFloat(totalPrice),
-    createdAt: cart.createdAt,
-    updatedAt: cart.updatedAt,
-  };
 }
 
 /**
@@ -69,95 +23,33 @@ export const getOrCreateCart = async (req, res) => {
       });
     }
 
-    // Find existing cart by cartId, sessionId, or userId (priority order)
+    let identifier = null;
+    if (userId) identifier = { userId };
+    else if (sessionId) identifier = { sessionId };
+    else if (cartId) identifier = { cartId };
+
+    // 1. Get from Hybrid Cache (Redis -> DB)
     let cart = null;
-    
-    if (cartId) {
-      cart = await prisma.cart.findUnique({
-        where: { id: cartId },
-        include: {
-          items: {
-            include: {
-              product: {
-                include: {
-                  images: { take: 1 },
-                },
-              },
-              variant: true,
-            },
-          },
-        },
-      });
+    if (cartId) cart = await cartService.getCart({ cartId });
+    if (!cart && userId) cart = await cartService.getCart({ userId });
+    if (!cart && sessionId) cart = await cartService.getCart({ sessionId });
 
-      if (cart && !canAccessCart(cart, userId)) {
-        return res.status(403).json({
-          success: false,
-          message: 'Forbidden',
-        });
-      }
-    }
-    
-    if (!cart && userId) {
-      cart = await prisma.cart.findFirst({
-        where: { userId },
-        include: {
-          items: {
-            include: {
-              product: {
-                include: {
-                  images: { take: 1 },
-                },
-              },
-              variant: true,
-            },
-          },
-        },
-      });
-    }
-    
-    if (!cart && sessionId) {
-      cart = await prisma.cart.findFirst({
-        where: { sessionId },
-        include: {
-          items: {
-            include: {
-              product: {
-                include: {
-                  images: { take: 1 },
-                },
-              },
-              variant: true,
-            },
-          },
-        },
+    // Check access if cart exists
+    if (cart && cart.userId && cart.userId !== userId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden',
       });
     }
 
-    // Create new cart if not exists
+    // 2. Create if not exists
     if (!cart) {
-      cart = await prisma.cart.create({
-        data: {
-          sessionId: sessionId || null,
-          userId: userId || null,
-        },
-        include: {
-          items: {
-            include: {
-              product: {
-                include: {
-                  images: { take: 1 },
-                },
-              },
-              variant: true,
-            },
-          },
-        },
-      });
+      cart = await cartService.createCart({ sessionId, userId });
     }
 
     res.json({
       success: true,
-      data: formatCartResponse(cart),
+      data: cart,
     });
   } catch (error) {
     console.error('Get or create cart error:', error);
@@ -178,28 +70,11 @@ export const createCart = async (req, res) => {
     const { sessionId } = req.body;
     const userId = req.user?.id;
 
-    const cart = await prisma.cart.create({
-      data: {
-        sessionId: sessionId || null,
-        userId: userId || null,
-      },
-      include: {
-        items: {
-          include: {
-            product: {
-              include: {
-                images: { take: 1 },
-              },
-            },
-            variant: true,
-          },
-        },
-      },
-    });
+    const cart = await cartService.createCart({ sessionId, userId });
 
     res.status(201).json({
       success: true,
-      data: formatCartResponse(cart),
+      data: cart,
     });
   } catch (error) {
     console.error('Create cart error:', error);
@@ -221,7 +96,6 @@ export const addCartItem = async (req, res) => {
     const { productId, variantId, quantity } = req.body;
     const userId = req.user?.id;
 
-    // Validate input
     if (!productId || !quantity || quantity < 1) {
       return res.status(400).json({
         success: false,
@@ -236,7 +110,7 @@ export const addCartItem = async (req, res) => {
       });
     }
 
-    // Ensure cart exists before creating cart item to avoid FK constraint errors.
+    // Verify access
     const cart = await prisma.cart.findUnique({ where: { id: cartId } });
     if (!cart) {
       return res.status(404).json({
@@ -252,112 +126,39 @@ export const addCartItem = async (req, res) => {
       });
     }
 
-    // Check if product exists
-    const product = await prisma.product.findUnique({
-      where: { id: productId },
-    });
-
+    const product = await prisma.product.findUnique({ where: { id: productId } });
     if (!product) {
-      return res.status(404).json({
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
+    const variant = await prisma.productVariant.findUnique({ where: { id: variantId } });
+    if (!variant) {
+      return res.status(404).json({ success: false, message: 'Variant not found' });
+    }
+
+    if (variant.productId !== productId) {
+      return res.status(400).json({ success: false, message: 'Variant does not belong to the selected product' });
+    }
+
+    if (variant.inventoryQuantity < quantity) {
+      return res.status(400).json({
         success: false,
-        message: 'Product not found',
+        message: 'Insufficient inventory',
+        available: variant.inventoryQuantity,
       });
     }
 
-    // If variantId provided, check if it exists
-    if (variantId) {
-      const variant = await prisma.productVariant.findUnique({
-        where: { id: variantId },
-      });
-
-      if (!variant) {
-        return res.status(404).json({
-          success: false,
-          message: 'Variant not found',
-        });
-      }
-
-      if (variant.productId !== productId) {
-        return res.status(400).json({
-          success: false,
-          message: 'Variant does not belong to the selected product',
-        });
-      }
-
-      // Check availability
-      if (variant.inventoryQuantity < quantity) {
-        return res.status(400).json({
-          success: false,
-          message: 'Insufficient inventory',
-          available: variant.inventoryQuantity,
-        });
-      }
-    }
-
-    // Check if item already exists in cart
-    const existingItem = await prisma.cartItem.findFirst({
-      where: {
-        cartId,
-        productId,
-        variantId,
-      },
-    });
-
-    let cartItem;
-
-    if (existingItem) {
-      // Update quantity
-      cartItem = await prisma.cartItem.update({
-        where: { id: existingItem.id },
-        data: {
-          quantity: existingItem.quantity + quantity,
-        },
-      });
-    } else {
-      // Get price from variant or product
-      const variant = await prisma.productVariant.findUnique({
-        where: { id: variantId },
-      });
-      const price = variant.price;
-
-      // Create new cart item
-      cartItem = await prisma.cartItem.create({
-        data: {
-          cartId,
-          productId,
-          variantId,
-          quantity,
-          price,
-        },
-      });
-    }
-
-    // Update cart updatedAt
-    await prisma.cart.update({
-      where: { id: cartId },
-      data: { updatedAt: new Date() },
-    });
-
-    // Get updated cart
-    const updatedCart = await prisma.cart.findUnique({
-      where: { id: cartId },
-      include: {
-        items: {
-          include: {
-            product: {
-              include: {
-                images: { take: 1 },
-              },
-            },
-            variant: true,
-          },
-        },
-      },
+    // Perform Add and Cache update
+    const updatedCart = await cartService.addItem(cartId, {
+      productId,
+      variantId,
+      quantity,
+      price: variant.price,
     });
 
     res.json({
       success: true,
-      data: formatCartResponse(updatedCart),
+      data: updatedCart,
     });
   } catch (error) {
     console.error('Add cart item error:', error);
@@ -385,15 +186,12 @@ export const updateCartItem = async (req, res) => {
       });
     }
 
-    // Check if item exists
     const item = await prisma.cartItem.findUnique({
       where: { id: itemId },
       include: { variant: true },
     });
 
-    const existingCart = await prisma.cart.findUnique({
-      where: { id: cartId },
-    });
+    const existingCart = await prisma.cart.findUnique({ where: { id: cartId } });
 
     if (!item || item.cartId !== cartId || !canAccessCart(existingCart, req.user?.id)) {
       return res.status(404).json({
@@ -402,7 +200,6 @@ export const updateCartItem = async (req, res) => {
       });
     }
 
-    // Check inventory if variant exists
     if (item.variantId && quantity > 0) {
       if (item.variant.inventoryQuantity < quantity) {
         return res.status(400).json({
@@ -413,45 +210,11 @@ export const updateCartItem = async (req, res) => {
       }
     }
 
-    // If quantity is 0, delete the item
-    if (quantity === 0) {
-      await prisma.cartItem.delete({
-        where: { id: itemId },
-      });
-    } else {
-      // Update quantity
-      await prisma.cartItem.update({
-        where: { id: itemId },
-        data: { quantity },
-      });
-    }
-
-    // Update cart updatedAt
-    await prisma.cart.update({
-      where: { id: cartId },
-      data: { updatedAt: new Date() },
-    });
-
-    // Get updated cart
-    const cart = await prisma.cart.findUnique({
-      where: { id: cartId },
-      include: {
-        items: {
-          include: {
-            product: {
-              include: {
-                images: { take: 1 },
-              },
-            },
-            variant: true,
-          },
-        },
-      },
-    });
+    const updatedCart = await cartService.updateItemQuantity(cartId, itemId, quantity);
 
     res.json({
       success: true,
-      data: formatCartResponse(cart),
+      data: updatedCart,
     });
   } catch (error) {
     console.error('Update cart item error:', error);
@@ -471,14 +234,8 @@ export const removeCartItem = async (req, res) => {
   try {
     const { cartId, itemId } = req.params;
 
-    const existingCart = await prisma.cart.findUnique({
-      where: { id: cartId },
-    });
-
-    // Check if item exists
-    const item = await prisma.cartItem.findUnique({
-      where: { id: itemId },
-    });
+    const existingCart = await prisma.cart.findUnique({ where: { id: cartId } });
+    const item = await prisma.cartItem.findUnique({ where: { id: itemId } });
 
     if (!item || item.cartId !== cartId || !canAccessCart(existingCart, req.user?.id)) {
       return res.status(404).json({
@@ -487,37 +244,11 @@ export const removeCartItem = async (req, res) => {
       });
     }
 
-    // Delete item
-    await prisma.cartItem.delete({
-      where: { id: itemId },
-    });
-
-    // Update cart updatedAt
-    await prisma.cart.update({
-      where: { id: cartId },
-      data: { updatedAt: new Date() },
-    });
-
-    // Get updated cart
-    const cart = await prisma.cart.findUnique({
-      where: { id: cartId },
-      include: {
-        items: {
-          include: {
-            product: {
-              include: {
-                images: { take: 1 },
-              },
-            },
-            variant: true,
-          },
-        },
-      },
-    });
+    const updatedCart = await cartService.removeItem(cartId, itemId);
 
     res.json({
       success: true,
-      data: formatCartResponse(cart),
+      data: updatedCart,
     });
   } catch (error) {
     console.error('Remove cart item error:', error);
@@ -537,10 +268,7 @@ export const clearCart = async (req, res) => {
   try {
     const { cartId } = req.params;
 
-    // Check if cart exists
-    const existingCart = await prisma.cart.findUnique({
-      where: { id: cartId },
-    });
+    const existingCart = await prisma.cart.findUnique({ where: { id: cartId } });
 
     if (!canAccessCart(existingCart, req.user?.id)) {
       return res.status(404).json({
@@ -549,20 +277,12 @@ export const clearCart = async (req, res) => {
       });
     }
 
-    // Delete all items
-    await prisma.cartItem.deleteMany({
-      where: { cartId },
-    });
-
-    // Update cart
-    await prisma.cart.update({
-      where: { id: cartId },
-      data: { updatedAt: new Date() },
-    });
+    const updatedCart = await cartService.clearCart(cartId);
 
     res.json({
       success: true,
       message: 'Cart cleared successfully',
+      data: updatedCart,
     });
   } catch (error) {
     console.error('Clear cart error:', error);
@@ -584,48 +304,31 @@ export const mergeCarts = async (req, res) => {
     const userId = req.user?.id;
 
     if (!userId) {
-      return res.status(401).json({
-        success: false,
-        message: 'Authentication required',
-      });
+      return res.status(401).json({ success: false, message: 'Authentication required' });
     }
-
     if (!sessionCartId) {
-      return res.status(400).json({
-        success: false,
-        message: 'Session cart ID required',
-      });
+      return res.status(400).json({ success: false, message: 'Session cart ID required' });
     }
 
-    // Get session cart
     const sessionCart = await prisma.cart.findUnique({
       where: { id: sessionCartId },
       include: { items: true },
     });
 
     if (!sessionCart) {
-      return res.status(404).json({
-        success: false,
-        message: 'Session cart not found',
-      });
+      return res.status(404).json({ success: false, message: 'Session cart not found' });
     }
 
-    // Get or create user cart
     let userCart = userCartId
       ? await prisma.cart.findUnique({ where: { id: userCartId } })
       : await prisma.cart.findFirst({ where: { userId } });
 
     if (userCart && !canAccessCart(userCart, userId)) {
-      return res.status(403).json({
-        success: false,
-        message: 'Forbidden',
-      });
+      return res.status(403).json({ success: false, message: 'Forbidden' });
     }
 
     if (!userCart) {
-      userCart = await prisma.cart.create({
-        data: { userId },
-      });
+      userCart = await prisma.cart.create({ data: { userId } });
     }
 
     // Merge items
@@ -639,15 +342,11 @@ export const mergeCarts = async (req, res) => {
       });
 
       if (existingItem) {
-        // Update quantity
         await prisma.cartItem.update({
           where: { id: existingItem.id },
-          data: {
-            quantity: existingItem.quantity + item.quantity,
-          },
+          data: { quantity: existingItem.quantity + item.quantity },
         });
       } else {
-        // Move item to user cart
         await prisma.cartItem.update({
           where: { id: item.id },
           data: { cartId: userCart.id },
@@ -655,31 +354,26 @@ export const mergeCarts = async (req, res) => {
       }
     }
 
-    // Delete session cart
-    await prisma.cart.delete({
-      where: { id: sessionCartId },
-    });
+    await prisma.cart.delete({ where: { id: sessionCartId } });
 
-    // Get merged cart
     const mergedCart = await prisma.cart.findUnique({
       where: { id: userCart.id },
       include: {
         items: {
           include: {
-            product: {
-              include: {
-                images: { take: 1 },
-              },
-            },
+            product: { include: { images: { take: 1 } } },
             variant: true,
           },
         },
       },
     });
 
+    // Sync final merged cart to Redis
+    const updatedRedisCart = await cartService.syncToRedis(mergedCart);
+
     res.json({
       success: true,
-      data: formatCartResponse(mergedCart),
+      data: updatedRedisCart,
     });
   } catch (error) {
     console.error('Merge carts error:', error);

@@ -3,11 +3,18 @@ import crypto from 'crypto';
 import prisma from '../config/db.js';
 
 // Token configurations
-const ACCESS_TOKEN_EXPIRY = '15m'; // 15 minutes
-const REFRESH_TOKEN_EXPIRY = '7d'; // 7 days
+const ACCESS_TOKEN_EXPIRY = '1h'; // 1 hour (as per request: 15m - 1h)
+const REFRESH_TOKEN_EXPIRY_DAYS = 7; // 7 days
 
 /**
- * Generate access token (short-lived)
+ * Hash a plain token for database storage
+ */
+const hashToken = (token) => {
+  return crypto.createHash('sha256').update(token).digest('hex');
+};
+
+/**
+ * Generate access token (short-lived JWT)
  */
 export const generateAccessToken = (user) => {
   return jwt.sign(
@@ -23,19 +30,10 @@ export const generateAccessToken = (user) => {
 };
 
 /**
- * Generate refresh token (long-lived)
+ * Generate refresh token (long-lived random string)
  */
-export const generateRefreshToken = (user) => {
-  return jwt.sign(
-    {
-      id: user.id,
-      email: user.email,
-      type: 'refresh',
-      jti: crypto.randomBytes(16).toString('hex'), // JWT ID for revocation
-    },
-    process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET,
-    { expiresIn: REFRESH_TOKEN_EXPIRY }
-  );
+export const generateRefreshToken = () => {
+  return crypto.randomBytes(40).toString('hex');
 };
 
 /**
@@ -43,12 +41,12 @@ export const generateRefreshToken = (user) => {
  */
 export const generateTokenPair = (user) => {
   const accessToken = generateAccessToken(user);
-  const refreshToken = generateRefreshToken(user);
+  const refreshToken = generateRefreshToken();
 
   return {
     accessToken,
     refreshToken,
-    expiresIn: 900, // 15 minutes in seconds
+    expiresIn: 3600, // 1 hour in seconds
   };
 };
 
@@ -70,49 +68,21 @@ export const verifyAccessToken = (token) => {
 };
 
 /**
- * Verify refresh token
+ * Store refresh token in database (hashed)
  */
-export const verifyRefreshToken = (token) => {
+export const storeRefreshToken = async (userId, refreshToken, meta = {}) => {
   try {
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET
-    );
-    
-    if (decoded.type !== 'refresh') {
-      throw new Error('Invalid token type');
-    }
-    
-    return decoded;
-  } catch (error) {
-    throw error;
-  }
-};
+    const hashedToken = hashToken(refreshToken);
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + REFRESH_TOKEN_EXPIRY_DAYS);
 
-/**
- * Store refresh token in database (for revocation)
- */
-export const storeRefreshToken = async (userId, refreshToken) => {
-  try {
-    const decoded = verifyRefreshToken(refreshToken);
-    const expiresAt = new Date(decoded.exp * 1000);
-
-    // Delete old refresh tokens for this user
-    await prisma.refreshToken.deleteMany({
-      where: {
-        userId: userId,
-        expiresAt: {
-          lt: new Date(), // Delete expired tokens
-        },
-      },
-    });
-
-    // Store new refresh token
+    // Store hashed token with device info
     await prisma.refreshToken.create({
       data: {
         userId: userId,
-        token: refreshToken,
-        jti: decoded.jti,
+        token: hashedToken,
+        userAgent: meta.userAgent || null,
+        ipAddress: meta.ipAddress || null,
         expiresAt: expiresAt,
       },
     });
@@ -125,17 +95,17 @@ export const storeRefreshToken = async (userId, refreshToken) => {
 };
 
 /**
- * Validate refresh token from database
+ * Validate and rotate refresh token
+ * Returns userId if valid, then deletes the used token (rotation)
  */
-export const validateRefreshToken = async (token) => {
+export const validateAndRotateRefreshToken = async (plainToken) => {
   try {
-    const decoded = verifyRefreshToken(token);
+    const hashedToken = hashToken(plainToken);
 
-    // Check if token exists in database and not revoked
+    // Find token in database
     const storedToken = await prisma.refreshToken.findUnique({
-      where: {
-        token: token,
-      },
+      where: { token: hashedToken },
+      include: { user: true }
     });
 
     if (!storedToken) {
@@ -144,14 +114,14 @@ export const validateRefreshToken = async (token) => {
 
     // Check if token is expired
     if (storedToken.expiresAt < new Date()) {
-      // Delete expired token
-      await prisma.refreshToken.delete({
-        where: { id: storedToken.id },
-      });
+      await prisma.refreshToken.delete({ where: { id: storedToken.id } });
       return null;
     }
 
-    return decoded;
+    // Delete the used token (Rotation)
+    await prisma.refreshToken.delete({ where: { id: storedToken.id } });
+
+    return storedToken.user;
   } catch (error) {
     console.error('Error validating refresh token:', error);
     return null;
@@ -159,12 +129,13 @@ export const validateRefreshToken = async (token) => {
 };
 
 /**
- * Revoke refresh token
+ * Revoke a specific refresh token
  */
-export const revokeRefreshToken = async (token) => {
+export const revokeRefreshToken = async (plainToken) => {
   try {
+    const hashedToken = hashToken(plainToken);
     await prisma.refreshToken.delete({
-      where: { token: token },
+      where: { token: hashedToken },
     });
     return true;
   } catch (error) {
@@ -189,7 +160,7 @@ export const revokeAllUserTokens = async (userId) => {
 };
 
 /**
- * Cleanup expired tokens (can be run periodically)
+ * Cleanup expired tokens
  */
 export const cleanupExpiredTokens = async () => {
   try {
@@ -201,7 +172,6 @@ export const cleanupExpiredTokens = async () => {
       },
     });
     
-    console.log(`🧹 Cleaned up ${result.count} expired refresh tokens`);
     return result.count;
   } catch (error) {
     console.error('Error cleaning up tokens:', error);

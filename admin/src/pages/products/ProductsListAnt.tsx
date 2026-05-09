@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { VariantsManager } from './VariantsManager';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../store/hooks';
 import { Button, Tabs } from 'antd';
@@ -329,7 +330,9 @@ export default function ProductsListAnt() {
       dataIndex: 'variants',
       key: 'variantsCount',
       width: 100,
-      render: (variants: any[]) => variants?.length || 0,
+      render: (variants: any[]) => (
+        <Tag color="blue">{variants?.length || 0} biến thể</Tag>
+      ),
     },
     {
       title: 'Ngày tạo',
@@ -420,6 +423,15 @@ export default function ProductsListAnt() {
           rowKey="id"
           loading={loading}
           onChange={handleTableChange}
+          expandable={{
+            expandedRowRender: (record) => (
+              <VariantsManager 
+                product={record} 
+                onUpdate={fetchProducts} 
+              />
+            ),
+            rowExpandable: (record) => record.variants !== undefined,
+          }}
           pagination={{
             current: page,
             pageSize: limit,

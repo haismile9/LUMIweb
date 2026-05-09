@@ -11,6 +11,7 @@
     "prisma:studio": "prisma studio",
     "prisma:seed": "node prisma/seed.js",
     "prisma:reset": "prisma migrate reset",
+    "swagger:generate": "node swagger-autogen.js",
     "minio:init": "node src/scripts/init-minio-buckets.js",
     "minio:health": "node -e \"import('./src/config/minio-buckets.js').then(m => m.checkBucketsHealth())\"",
     "migrate:buckets": "node src/scripts/migrate-buckets.js",
@@ -35,6 +36,7 @@
     "@reduxjs/toolkit": "^2.11.2",
     "bcryptjs": "^3.0.3",
     "blurhash": "^2.0.5",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "date-fns": "^4.1.0",
     "dateformat": "^5.0.3",
@@ -53,11 +55,14 @@
     "redis": "^5.10.0",
     "redux-persist": "^6.0.0",
     "sepay-pg-node": "^1.0.0",
-    "sharp": "^0.34.5"
+    "sharp": "^0.34.5",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.11",
-    "prisma": "^5.22.0"
+    "prisma": "^5.22.0",
+    "swagger-autogen": "^2.23.7"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

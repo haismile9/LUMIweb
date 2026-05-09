@@ -15,7 +15,8 @@ export function getImageUrl(url: string): string {
 }
 
 // Helper to get auth token from Redux Persist storage
-const getToken = () => {
+// Helper to get auth token from Redux Persist storage or cookies
+const getToken = async () => {
   if (typeof window !== 'undefined') {
     try {
       // Try to get token from Redux Persist first
@@ -29,14 +30,23 @@ const getToken = () => {
           }
         }
       }
-      // Fallback to direct localStorage token (for backward compatibility)
+      // Fallback to direct localStorage token
       return localStorage.getItem('token');
     } catch (error) {
-      console.error('Error getting token:', error);
+      console.error('Error getting token from localStorage:', error);
+      return null;
+    }
+  } else {
+    // SERVER SIDE: Get token from cookies
+    try {
+      const { cookies } = await import('next/headers');
+      const cookieStore = await cookies();
+      const token = cookieStore.get('accessToken')?.value;
+      return token || null;
+    } catch (error) {
       return null;
     }
   }
-  return null;
 };
 
 // Low-level fetch helper with base URL and auth token support
@@ -44,7 +54,7 @@ export async function apiFetch(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<Response> {
-  const token = getToken();
+  const token = await getToken();
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
@@ -61,6 +71,7 @@ export async function apiFetch(
   return fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers,
+    credentials: 'include',
   });
 }
 

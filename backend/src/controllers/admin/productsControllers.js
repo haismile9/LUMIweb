@@ -309,3 +309,38 @@ export const restoreProduct = async (req, res) => {
         });
     }
 };
+/**
+ * @desc    Cập nhật hàng loạt biến thể của sản phẩm (Admin)
+ * @route   PUT /api/products/:productId/variants
+ * @access  Admin
+ */
+export const bulkUpdateVariants = async (req, res) => {
+    try {
+        const { productId } = req.params;
+        const { variants } = req.body;
+
+        if (!variants || !Array.isArray(variants)) {
+            return res.status(400).json({ message: 'Biến thể phải là một mảng' });
+        }
+
+        await productService.updateVariants(productId, variants);
+
+        const updatedProduct = await prisma.product.findUnique({
+            where: { id: productId },
+            include: {
+                variants: { orderBy: { position: 'asc' } },
+            },
+        });
+
+        res.status(200).json({
+            message: 'Cập nhật biến thể thành công',
+            data: updatedProduct.variants,
+        });
+    } catch (error) {
+        console.error('Lỗi khi cập nhật biến thể:', error);
+        res.status(500).json({
+            message: 'Lỗi máy chủ nội bộ',
+            error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+        });
+    }
+};

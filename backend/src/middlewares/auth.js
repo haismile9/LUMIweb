@@ -12,8 +12,10 @@ export const optionalAuth = async (req, res, next) => {
     try {
         let token;
 
-        // Get token from Authorization header
-        if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+        // Get token from Cookie or Authorization header
+        if (req.cookies && req.cookies.accessToken) {
+            token = req.cookies.accessToken;
+        } else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
             token = req.headers.authorization.split(' ')[1];
         }
 
@@ -63,8 +65,10 @@ export const protect = async (req, res, next) => {
     try {
         let token;
 
-        // Lấy token từ header Authorization
-        if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+        // Lấy token từ Cookie hoặc header Authorization
+        if (req.cookies && req.cookies.accessToken) {
+            token = req.cookies.accessToken;
+        } else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
             token = req.headers.authorization.split(' ')[1];
         }
 
@@ -144,8 +148,10 @@ export const protectAdmin = async (req, res, next) => {
     try {
         let token;
 
-        // Lấy access token từ header Authorization
-        if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+        // Lấy access token từ Cookie hoặc header Authorization
+        if (req.cookies && req.cookies.accessToken) {
+            token = req.cookies.accessToken;
+        } else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
             token = req.headers.authorization.split(' ')[1];
         }
 

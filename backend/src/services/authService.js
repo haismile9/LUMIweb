@@ -5,8 +5,6 @@ import { OAuth2Client } from "google-auth-library";
 import { sendPasswordResetEmail, sendVerificationEmail } from "./emailService.js";
 import {
   generateTokenPair,
-  verifyRefreshToken,
-  validateRefreshToken,
   storeRefreshToken,
 } from "./jwtService.js";
 import { createServiceError } from "./serviceError.js";
@@ -212,12 +210,12 @@ export const loginUser = async ({
     throw createServiceError("INVALID_CREDENTIALS", "Email hoặc password không đúng");
   }
 
-  const { accessToken, refreshToken, expiresIn } = await generateTokenPair(user, {
+  const { accessToken, refreshToken, expiresIn } = await generateTokenPair(user);
+
+  await storeRefreshToken(user.id, refreshToken, {
     userAgent: sanitizedUserAgent,
     ipAddress: sanitizedIpAddress,
   });
-
-  await storeRefreshToken(user.id, refreshToken);
 
   let mergedCartId = null;
   if (sessionCartId) {
@@ -280,12 +278,8 @@ export const getCurrentUser = async (userId) => {
 
 export const logoutUser = async (userId, token) => {
   if (token) {
-    await prisma.session.deleteMany({
-      where: {
-        userId,
-        token,
-      },
-    });
+    const { revokeRefreshToken } = await import("./jwtService.js");
+    await revokeRefreshToken(token);
   }
 
   return { message: "Đăng xuất thành công" };
@@ -380,12 +374,12 @@ export const verifyUserEmail = async (token) => {
   await redis.del(`emailVerification:${token}`);
 
   // Auto-login: Generate tokens sau khi verify thành công
-  const { accessToken, refreshToken, expiresIn } = await generateTokenPair(updatedUser, {
+  const { accessToken, refreshToken, expiresIn } = await generateTokenPair(updatedUser);
+
+  await storeRefreshToken(updatedUser.id, refreshToken, {
     userAgent: "Unknown",
     ipAddress: "Unknown",
   });
-
-  await storeRefreshToken(updatedUser.id, refreshToken);
 
   return {
     message: "Email đã được xác thực thành công. Tự động đăng nhập...",
@@ -479,7 +473,11 @@ export const changeUserPassword = async ({ userId, currentPassword, newPassword 
     data: { password: hashedPassword },
   });
 
-  return { message: "Đổi mật khẩu thành công" };
+  // Revoke all tokens on password change (Security best practice)
+  const { revokeAllUserTokens } = await import("./jwtService.js");
+  await revokeAllUserTokens(userId);
+
+  return { message: "Đổi mật khẩu thành công. Bạn đã được đăng xuất khỏi các thiết bị khác." };
 };
 
 export const forgotUserPassword = async (email) => {
@@ -555,40 +553,40 @@ export const resetUserPassword = async ({ token, newPassword }) => {
 // - Get active sessions (danh sách các thiết bị đang đăng nhập)
 // - Refresh token (làm mới access token bằng refresh token)
 // - Middleware kiểm tra quyền truy cập dựa trên role và status của user
-export const refreshUserToken = async (token) => {
+export const refreshUserToken = async (token, meta = {}) => {
   if (!token) {
     throw createServiceError("VALIDATION_ERROR", "Refresh token là bắt buộc");
   }
 
-  let decoded;
-  try {
-    decoded = verifyRefreshToken(token);
-  } catch {
-    throw createServiceError("INVALID_TOKEN", "Refresh token không hợp lệ");
+  const { validateAndRotateRefreshToken, generateTokenPair, storeRefreshToken } = await import("./jwtService.js");
+  
+  // Validate and rotate (delete old)
+  const user = await validateAndRotateRefreshToken(token);
+  
+  if (!user) {
+    throw createServiceError("INVALID_TOKEN", "Refresh token không hợp lệ, đã hết hạn hoặc đã được sử dụng");
   }
 
-  const isValid = await validateRefreshToken(token);
-  if (!isValid) {
-    throw createServiceError("INVALID_TOKEN", "Refresh token đã bị thu hồi hoặc không tồn tại");
+  if (user.status !== "ACTIVE") {
+    throw createServiceError("FORBIDDEN", "User đã bị vô hiệu hóa");
   }
 
-  const user = await prisma.user.findUnique({ where: { id: decoded.id } });
-  if (!user || user.status !== "ACTIVE") {
-    throw createServiceError("FORBIDDEN", "User không hợp lệ hoặc đã bị vô hiệu hóa");
-  }
+  // Generate new pair
+  const { accessToken, refreshToken, expiresIn } = await generateTokenPair(user);
 
-  const { generateAccessToken } = await import("./jwtService.js");
-  const accessToken = generateAccessToken(user);
+  // Store new refresh token
+  await storeRefreshToken(user.id, refreshToken, meta);
 
   return {
     accessToken,
-    expiresIn: 900,
+    refreshToken,
+    expiresIn,
     message: "Làm mới token thành công",
   };
 };
 
 export const getUserSessions = async (userId) => {
-  const sessions = await prisma.session.findMany({
+  const sessions = await prisma.refreshToken.findMany({
     where: {
       userId,
       expiresAt: { gte: new Date() },
@@ -607,7 +605,7 @@ export const getUserSessions = async (userId) => {
 };
 
 export const revokeUserSession = async ({ sessionId, userId }) => {
-  const session = await prisma.session.findFirst({
+  const session = await prisma.refreshToken.findFirst({
     where: {
       id: sessionId,
       userId,
@@ -618,7 +616,7 @@ export const revokeUserSession = async ({ sessionId, userId }) => {
     throw createServiceError("NOT_FOUND", "Không tìm thấy session");
   }
 
-  await prisma.session.delete({ where: { id: sessionId } });
+  await prisma.refreshToken.delete({ where: { id: sessionId } });
 
   return { message: "Session đã được thu hồi" };
 };
@@ -680,12 +678,12 @@ export const loginWithGoogle = async ({ idToken, userAgent, ipAddress, sessionCa
   const sanitizedIpAddress = (ipAddress || "Unknown").substring(0, 45);
 
   // Tạo token pair và lưu refresh token
-  const { accessToken, refreshToken, expiresIn } = await generateTokenPair(user, {
+  const { accessToken, refreshToken, expiresIn } = await generateTokenPair(user);
+
+  await storeRefreshToken(user.id, refreshToken, {
     userAgent: sanitizedUserAgent,
     ipAddress: sanitizedIpAddress,
   });
-
-  await storeRefreshToken(user.id, refreshToken);
 
   // Merge cart nếu có 
   let mergedCartId = null;
