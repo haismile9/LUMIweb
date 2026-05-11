@@ -65,7 +65,7 @@ export class AuthController {
   ) {
     const userAgent = req.headers['user-agent'] ?? 'unknown';
     const ip = req.ip ?? 'unknown';
-    const sessionCartId = req.cookies['session_cart_id'];
+    const sessionCartId = dto.sessionCartId || req.cookies['session_cart_id'];
 
     const { accessToken, refreshToken, rtExpiresAt, user } =
       await this.authService.login(dto, userAgent, ip, sessionCartId);
@@ -95,7 +95,7 @@ export class AuthController {
   ) {
     const userAgent = req.headers['user-agent'] ?? 'unknown';
     const ip = req.ip ?? 'unknown';
-    const sessionCartId = req.cookies['session_cart_id'];
+    const sessionCartId = dto.sessionCartId || req.cookies['session_cart_id'];
 
     const { accessToken, refreshToken, rtExpiresAt, user } =
       await this.authService.googleAuth(dto, userAgent, ip, sessionCartId);

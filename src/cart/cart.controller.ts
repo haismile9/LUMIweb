@@ -5,7 +5,7 @@ import { CartService } from './cart.service';
 import { AddToCartDto, UpdateCartItemDto, MergeCartDto, CartQueryDto } from './dto/cart.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { GetCurrentUser } from '../common/decorators/get-user.decorator';
-import crypto from 'crypto';
+import { randomUUID } from 'crypto';
 
 @ApiTags('cart')
 @Public()
@@ -27,10 +27,13 @@ export class CartController {
   ) {
     // Ưu tiên session_cart_id từ cookie
     let sessionId = req.cookies['session_cart_id'] || query.sessionId;
+
+    // Bug #3 Fix: Nếu user đã login thì bỏ qua sessionId từ cookie/query
+    if (userId) sessionId = undefined;
     
     // Nếu là guest và chưa có sessionId, tạo mới và set cookie
     if (!userId && !sessionId && !query.cartId) {
-      sessionId = crypto.randomUUID();
+      sessionId = randomUUID();
       this.setSessionCookie(res, sessionId);
     }
 

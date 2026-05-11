@@ -50,6 +50,10 @@ class ProductOptionDto {
 }
 
 class ProductVariantDto {
+  @IsOptional()
+  @IsString()
+  id?: string;
+
   @IsString()
   @IsNotEmpty()
   title: string;
@@ -73,7 +77,6 @@ class ProductVariantDto {
 
   @ApiProperty({ example: [{ name: 'Color', value: 'Red' }] })
   @IsArray()
-  @IsNotEmpty()
   selectedOptions: any;
 }
 

@@ -1,5 +1,5 @@
-import { IsString, IsNotEmpty } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class GoogleAuthDto {
   @ApiProperty({
@@ -9,4 +9,11 @@ export class GoogleAuthDto {
   @IsString()
   @IsNotEmpty({ message: 'ID Token không được để trống' })
   idToken: string;
+
+  @ApiPropertyOptional({
+    description: 'ID của giỏ hàng session hiện tại để merge khi login',
+  })
+  @IsOptional()
+  @IsString()
+  sessionCartId?: string;
 }

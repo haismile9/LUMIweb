@@ -70,9 +70,13 @@ export class CartService {
     });
 
     if (existingItem) {
+      const newQty = existingItem.quantity + quantity;
+      if (variant.inventoryQuantity < newQty) {
+        throw new BadRequestException(`Sản phẩm ${variant.title} không đủ tồn kho. Còn lại: ${variant.inventoryQuantity}`);
+      }
       await this.prisma.cartItem.update({
         where: { id: existingItem.id },
-        data: { quantity: existingItem.quantity + quantity },
+        data: { quantity: newQty },
       });
     } else {
       await this.prisma.cartItem.create({
@@ -100,12 +104,12 @@ export class CartService {
    * Cập nhật số lượng item
    */
   async updateCartItem(cartId: string, itemId: string, dto: UpdateCartItemDto, userId?: string) {
-    if (!this.UUID_REGEX.test(cartId)) throw new NotFoundException('Cart not found');
+    if (!this.UUID_REGEX.test(cartId)) throw new NotFoundException('Giỏ hàng không tồn tại');
     const { quantity } = dto;
 
     const cart = await this.prisma.cart.findUnique({ where: { id: cartId } });
-    if (!cart) throw new NotFoundException('Cart not found');
-    if (cart.userId && userId && cart.userId !== userId) throw new ForbiddenException('Forbidden');
+    if (!cart) throw new NotFoundException('Giỏ hàng không tồn tại');
+    if (cart.userId && userId && cart.userId !== userId) throw new ForbiddenException('Bạn không có quyền truy cập giỏ hàng này');
 
     if (quantity === 0) {
       await this.prisma.cartItem.delete({ where: { id: itemId } });
@@ -114,10 +118,10 @@ export class CartService {
         where: { id: itemId },
         include: { variant: true },
       });
-      if (!item) throw new NotFoundException('Cart item not found');
+      if (!item) throw new NotFoundException('Không tìm thấy sản phẩm trong giỏ');
 
       if (item.variant.inventoryQuantity < quantity) {
-        throw new BadRequestException('Insufficient inventory');
+        throw new BadRequestException('Không đủ tồn kho');
       }
 
       await this.prisma.cartItem.update({
@@ -139,10 +143,10 @@ export class CartService {
    * Xóa item khỏi giỏ
    */
   async removeCartItem(cartId: string, itemId: string, userId?: string) {
-    if (!this.UUID_REGEX.test(cartId)) throw new ForbiddenException('Forbidden');
+    if (!this.UUID_REGEX.test(cartId)) throw new ForbiddenException('Bạn không có quyền truy cập giỏ hàng này');
     const cart = await this.prisma.cart.findUnique({ where: { id: cartId } });
     if (!cart || (cart.userId && userId && cart.userId !== userId)) {
-      throw new ForbiddenException('Forbidden');
+      throw new ForbiddenException('Bạn không có quyền truy cập giỏ hàng này');
     }
 
     await this.prisma.cartItem.delete({ where: { id: itemId } });
@@ -161,14 +165,33 @@ export class CartService {
    */
   async mergeCarts(userId: string, dto: MergeCartDto) {
     const { sessionCartId } = dto;
-    if (!this.UUID_REGEX.test(sessionCartId)) throw new NotFoundException('Session cart not found');
-
-    const sessionCart = await this.prisma.cart.findUnique({
-      where: { id: sessionCartId },
+    
+    // Tìm giỏ hàng session (có thể bằng ID hoặc SessionId)
+    const sessionCart = await this.prisma.cart.findFirst({
+      where: {
+        OR: [
+          { id: sessionCartId },
+          { sessionId: sessionCartId }
+        ]
+      },
       include: { items: true },
     });
 
-    if (!sessionCart) throw new NotFoundException('Session cart not found');
+    if (!sessionCart) {
+      // Nếu không tìm thấy giỏ hàng session, có thể nó đã bị xóa hoặc hết hạn.
+      // Chúng ta trả về success vì không có gì để gộp, tránh gây lỗi lúc login.
+      return { success: true, message: 'No session cart found to merge' };
+    }
+
+    // Nếu giỏ hàng này đã thuộc về user này rồi thì không cần gộp
+    if (sessionCart.userId === userId) {
+      return { success: true, message: 'Cart already belongs to the user' };
+    }
+
+    // Nếu giỏ hàng đã thuộc về user KHÁC, không cho phép gộp (bảo mật)
+    if (sessionCart.userId && sessionCart.userId !== userId) {
+      throw new ForbiddenException('Không thể gộp giỏ hàng của người dùng khác');
+    }
 
     let userCart = await this.prisma.cart.findFirst({
       where: { userId },
@@ -179,16 +202,28 @@ export class CartService {
     }
 
     for (const item of sessionCart.items) {
+      // Tìm biến thể để kiểm tra tồn kho (Bug #5)
+      const variant = await this.prisma.productVariant.findUnique({
+        where: { id: item.variantId },
+      });
+
       const existingItem = await this.prisma.cartItem.findFirst({
         where: { cartId: userCart.id, variantId: item.variantId },
       });
 
       if (existingItem) {
+        const newQty = existingItem.quantity + item.quantity;
+        if (variant && variant.inventoryQuantity < newQty) {
+          throw new BadRequestException(`Sản phẩm ${variant.title} không đủ tồn kho để gộp. Còn lại: ${variant.inventoryQuantity}`);
+        }
         await this.prisma.cartItem.update({
           where: { id: existingItem.id },
-          data: { quantity: existingItem.quantity + item.quantity },
+          data: { quantity: newQty },
         });
       } else {
+        if (variant && variant.inventoryQuantity < item.quantity) {
+          throw new BadRequestException(`Sản phẩm ${variant.title} không đủ tồn kho để gộp. Còn lại: ${variant.inventoryQuantity}`);
+        }
         await this.prisma.cartItem.update({
           where: { id: item.id },
           data: { cartId: userCart.id },
@@ -196,7 +231,13 @@ export class CartService {
       }
     }
 
-    await this.prisma.cart.delete({ where: { id: sessionCartId } });
+    // Bug #1 & #2 Fix: Xóa giỏ hàng session bằng ID chuẩn và invalidate Redis
+    await this.prisma.cart.delete({ where: { id: sessionCart.id } });
+
+    await this.redis.del(`${this.CART_PREFIX}:cartId:${sessionCart.id}`);
+    if (sessionCart.sessionId) {
+      await this.redis.del(`${this.CART_PREFIX}:sessionId:${sessionCart.sessionId}`);
+    }
 
     const mergedCart = await this.prisma.cart.findUnique({
       where: { id: userCart.id },

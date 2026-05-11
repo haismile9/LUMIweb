@@ -66,6 +66,16 @@ export class ProductsController {
   }
 
   /**
+   * Lấy chi tiết sản phẩm theo ID
+   */
+  @Public()
+  @Get('id/:id')
+  @ApiOperation({ summary: 'Lấy chi tiết sản phẩm theo ID' })
+  async getProductById(@Param('id') id: string) {
+    return this.productsService.findOne(id);
+  }
+
+  /**
    * Tạo sản phẩm mới
    */
   @Post()
@@ -83,6 +93,29 @@ export class ProductsController {
   @ApiOperation({ summary: 'Cập nhật sản phẩm' })
   async updateProduct(@Param('id') id: string, @Body() data: UpdateProductDto) {
     return this.productsService.update(id, data);
+  }
+
+  /**
+   * Lấy danh sách variant của sản phẩm
+   */
+  @Public()
+  @Get(':id/variants')
+  @ApiOperation({ summary: 'Lấy danh sách variant của sản phẩm' })
+  async getVariants(@Param('id') id: string) {
+    return this.productsService.getVariants(id);
+  }
+
+  /**
+   * Cập nhật danh sách variant của sản phẩm
+   */
+  @Put(':id/variants')
+  @Roles('ADMIN', 'STAFF')
+  @ApiOperation({ summary: 'Cập nhật danh sách variant của sản phẩm' })
+  async updateVariants(
+    @Param('id') id: string, 
+    @Body() { variants }: { variants: any[] }
+  ) {
+    return this.productsService.updateVariants(id, variants);
   }
 
   /**

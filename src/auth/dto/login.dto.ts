@@ -16,7 +16,7 @@ export class LoginDto {
     description: 'Mật khẩu',
   })
   @IsString()
-  @MinLength(8, { message: 'Mật khẩu không hợp lệ' })
+  @MinLength(6, { message: 'Mật khẩu không hợp lệ' })
   password: string;
 
   @ApiPropertyOptional({
@@ -27,4 +27,18 @@ export class LoginDto {
   @IsOptional()
   @IsBoolean()
   rememberMe?: boolean = false;
+
+  @ApiPropertyOptional({
+    description: 'ID của giỏ hàng session hiện tại để merge khi login',
+  })
+  @IsOptional()
+  @IsString()
+  sessionCartId?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID của giỏ hàng user (nếu có)',
+  })
+  @IsOptional()
+  @IsString()
+  userCartId?: string;
 }

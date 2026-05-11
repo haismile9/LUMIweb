@@ -65,7 +65,11 @@ export class ProductQueryDto {
   @ApiPropertyOptional({ description: 'Lọc sản phẩm nổi bật' })
   @IsOptional()
   @IsBoolean()
-  @Transform(({ value }) => value === 'true')
+  @Transform(({ value }) => {
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return undefined;
+  })
   isFeatured?: boolean;
 
   @ApiPropertyOptional({ description: 'Lọc theo trạng thái (chỉ dành cho Admin)' })

@@ -15,11 +15,17 @@ import { ProductsModule } from './products/products.module';
 import { CategoriesModule } from './categories/categories.module';
 import { StatsModule } from './stats/stats.module';
 import { StorageModule } from './storage/storage.module';
+import { UsersModule } from './users/users.module';
+import { OrdersModule } from './orders/orders.module';
+import { CouponsModule } from './coupons/coupons.module';
+import { ReviewsModule } from './reviews/reviews.module';
+import { ShippingMethodsModule } from './shipping-methods/shipping-methods.module';
+import { PagesModule } from './pages/pages.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    
+
     RedisModule.forRootAsync({
       useFactory: (configService: ConfigService) => ({
         type: 'single',
@@ -29,6 +35,7 @@ import { StorageModule } from './storage/storage.module';
           lazyConnect: true,
           retryStrategy: (times) => Math.min(times * 100, 3000),
           maxRetriesPerRequest: null,
+          connectTimeout: 10000,
         },
         onClientCreated: (client) => {
           client.on('connect', () => {
@@ -46,8 +53,9 @@ import { StorageModule } from './storage/storage.module';
       inject: [ConfigService],
     }),
 
-    PrismaModule, 
+    PrismaModule,
     AuthModule,
+    UsersModule,
     MailModule,
     CollectionsModule,
     CartModule,
@@ -55,6 +63,11 @@ import { StorageModule } from './storage/storage.module';
     CategoriesModule,
     StatsModule,
     StorageModule,
+    OrdersModule,
+    CouponsModule,
+    ReviewsModule,
+    ShippingMethodsModule,
+    PagesModule,
   ],
   controllers: [AppController],
   providers: [
@@ -63,4 +76,4 @@ import { StorageModule } from './storage/storage.module';
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
-export class AppModule {}
+export class AppModule { }
