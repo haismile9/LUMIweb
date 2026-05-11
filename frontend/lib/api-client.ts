@@ -124,7 +124,7 @@ export const authApi = {
       ...(options?.userCartId ? { userCartId: options.userCartId } : {}),
     };
 
-    return apiRequest('/auth/login-google', {
+    return apiRequest('/auth/google', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

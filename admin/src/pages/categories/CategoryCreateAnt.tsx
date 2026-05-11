@@ -9,12 +9,15 @@ import {
   Typography,
   Space,
   message,
+  Upload,
 } from 'antd';
 import {
   ArrowLeftOutlined,
   SaveOutlined,
+  PlusOutlined,
 } from '@ant-design/icons';
-import { categoriesAPI } from '@/lib/api';
+import { categoriesAPI, storageAPI } from '@/lib/api';
+import type { UploadFile, UploadProps } from 'antd';
 
 const { Title } = Typography;
 const { TextArea } = Input;
@@ -23,6 +26,7 @@ export default function CategoryCreateAnt() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [form] = Form.useForm();
+  const [fileList, setFileList] = useState<UploadFile[]>([]);
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const name = e.target.value;
@@ -37,15 +41,31 @@ export default function CategoryCreateAnt() {
     form.setFieldsValue({ slug });
   };
 
+  const uploadProps: UploadProps = {
+    listType: 'picture-card',
+    fileList,
+    maxCount: 1,
+    beforeUpload: () => false,
+    onChange: ({ fileList: newFileList }) => setFileList(newFileList),
+  };
+
   const handleSubmit = async (values: any) => {
     setLoading(true);
 
     try {
+      // 1. Upload image if exists
+      let imageUrl = undefined;
+      if (fileList.length > 0 && fileList[0].originFileObj) {
+        const uploadRes = await storageAPI.upload(fileList[0].originFileObj as File);
+        imageUrl = uploadRes.url;
+      }
+
       const data = {
         name: values.name,
         slug: values.slug,
         description: values.description || undefined,
         parentId: values.parentId || undefined,
+        image: imageUrl, // Sử dụng URL vừa upload
         isVisible: values.isVisible ?? true,
         seo: values.seoTitle || values.seoDescription ? {
           title: values.seoTitle || undefined,
@@ -66,7 +86,6 @@ export default function CategoryCreateAnt() {
 
   return (
     <div style={{ maxWidth: 900, margin: '0 auto' }}>
-      {/* Header */}
       <div style={{ marginBottom: 24, display: 'flex', alignItems: 'center', gap: 16 }}>
         <Button 
           icon={<ArrowLeftOutlined />} 
@@ -84,7 +103,6 @@ export default function CategoryCreateAnt() {
         initialValues={{ isVisible: true }}
       >
         <Space direction="vertical" size="large" style={{ width: '100%' }}>
-          {/* Main Info */}
           <Card title="Thông tin chính">
             <Form.Item
               label="Tên danh mục"
@@ -103,6 +121,17 @@ export default function CategoryCreateAnt() {
               rules={[{ required: true, message: 'Vui lòng nhập slug' }]}
             >
               <Input placeholder="dien-tu" />
+            </Form.Item>
+
+            <Form.Item label="Hình ảnh">
+              <Upload {...uploadProps}>
+                {fileList.length < 1 && (
+                  <div>
+                    <PlusOutlined />
+                    <div style={{ marginTop: 8 }}>Tải ảnh lên</div>
+                  </div>
+                )}
+              </Upload>
             </Form.Item>
 
             <Form.Item
@@ -126,7 +155,6 @@ export default function CategoryCreateAnt() {
             </Form.Item>
           </Card>
 
-          {/* SEO */}
           <Card title="SEO">
             <Form.Item
               label="SEO Title"
@@ -148,7 +176,6 @@ export default function CategoryCreateAnt() {
             </Form.Item>
           </Card>
 
-          {/* Actions */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
             <Button onClick={() => navigate('/categories')}>
               Hủy

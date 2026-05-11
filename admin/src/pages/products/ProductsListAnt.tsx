@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { VariantsManager } from './VariantsManager';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAppSelector } from '../../store/hooks';
 import { Button, Tabs } from 'antd';
 import { Table, Input, Dropdown, Tag, Image } from 'antd';
 import type { TableColumnsType, TableProps } from 'antd';
@@ -20,6 +19,7 @@ import { toast } from 'sonner';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DeleteConfirmDialog } from '../../components/DeleteConfirmDialog';
 import type { MenuProps } from 'antd';
+import { productsAPI } from '@/lib/api';
 
 interface Product {
   id: string;
@@ -35,7 +35,6 @@ interface Product {
 }
 
 export default function ProductsListAnt() {
-  const accessToken = useAppSelector((state) => state.auth.accessToken);
   const navigate = useNavigate();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,19 +43,11 @@ export default function ProductsListAnt() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState({ active: 0, draft: 0, archived: 0 });
-  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; productId: string; productTitle: string }>({ 
-    open: false, 
-    productId: '', 
-    productTitle: '' 
-  });
-  const [archiveDialog, setArchiveDialog] = useState<{ open: boolean; productId: string }>({ 
-    open: false, 
-    productId: '' 
-  });
-  const [restoreDialog, setRestoreDialog] = useState<{ open: boolean; productId: string }>({ 
-    open: false, 
-    productId: '' 
-  });
+  const [dialog, setDialog] = useState<{
+    type: 'delete' | 'archive' | 'restore' | null;
+    productId: string;
+    productTitle?: string;
+  }>({ type: null, productId: '' });
   const [isDeleting, setIsDeleting] = useState(false);
   const [isArchiving, setIsArchiving] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
@@ -67,25 +58,16 @@ export default function ProductsListAnt() {
   }, [page, search, statusFilter]);
 
   const fetchProducts = async () => {
-    if (!accessToken) return;
-
     setLoading(true);
 
     try {
-      const queryParams = new URLSearchParams({
-        page: page.toString(),
-        limit: limit.toString(),
+      const data = await productsAPI.getAll({
+        page,
+        limit,
         ...(search && { search }),
         ...(statusFilter !== 'ALL' && { status: statusFilter }),
       });
 
-      const url = `http://127.0.0.1:5002/api/products?${queryParams}`;
-
-      const response = await fetch(url, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-
-      const data = await response.json();
       setProducts(data.data || []);
       setTotal(data.pagination?.total || 0);
       
@@ -101,82 +83,57 @@ export default function ProductsListAnt() {
   };
 
   const handleArchive = (id: string) => {
-    setArchiveDialog({ open: true, productId: id });
+    setDialog({ type: 'archive', productId: id });
   };
 
   const confirmArchive = async () => {
     setIsArchiving(true);
     try {
-      const response = await fetch(`http://127.0.0.1:5002/api/products/${archiveDialog.productId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-
-      if (response.ok) {
-        toast.success('Lưu trữ sản phẩm thành công');
-        setArchiveDialog({ open: false, productId: '' });
-        fetchProducts();
-      } else {
-        toast.error('Không thể lưu trữ sản phẩm');
-      }
+      await productsAPI.delete(dialog.productId);
+      toast.success('Lưu trữ sản phẩm thành công');
+      setDialog({ type: null, productId: '' });
+      fetchProducts();
     } catch (error) {
       console.error('Error archiving product:', error);
-      toast.error('Có lỗi xảy ra');
+      toast.error('Có lỗi xảy ra khi lưu trữ sản phẩm');
     } finally {
       setIsArchiving(false);
     }
   };
 
   const handleRestore = (id: string) => {
-    setRestoreDialog({ open: true, productId: id });
+    setDialog({ type: 'restore', productId: id });
   };
 
   const confirmRestore = async () => {
     setIsRestoring(true);
     try {
-      const response = await fetch(`http://127.0.0.1:5002/api/products/${restoreDialog.productId}/restore`, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-
-      if (response.ok) {
-        toast.success('Khôi phục sản phẩm thành công');
-        setRestoreDialog({ open: false, productId: '' });
-        fetchProducts();
-      } else {
-        toast.error('Không thể khôi phục sản phẩm');
-      }
+      await productsAPI.restore(dialog.productId);
+      toast.success('Khôi phục sản phẩm thành công');
+      setDialog({ type: null, productId: '' });
+      fetchProducts();
     } catch (error) {
       console.error('Error restoring product:', error);
-      toast.error('Có lỗi xảy ra');
+      toast.error('Có lỗi xảy ra khi khôi phục sản phẩm');
     } finally {
       setIsRestoring(false);
     }
   };
 
   const handleHardDelete = (id: string, title: string) => {
-    setDeleteDialog({ open: true, productId: id, productTitle: title });
+    setDialog({ type: 'delete', productId: id, productTitle: title });
   };
 
   const confirmHardDelete = async () => {
     setIsDeleting(true);
     try {
-      const response = await fetch(`http://127.0.0.1:5002/api/products/${deleteDialog.productId}?permanent=true`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-
-      if (response.ok) {
-        toast.success('Xóa vĩnh viễn sản phẩm thành công');
-        setDeleteDialog({ open: false, productId: '', productTitle: '' });
-        fetchProducts();
-      } else {
-        const errorData = await response.json().catch(() => ({ message: 'Không thể xóa sản phẩm' }));
-        toast.error(errorData.message || 'Không thể xóa sản phẩm');
-      }
+      await productsAPI.hardDelete(dialog.productId);
+      toast.success('Xóa vĩnh viễn sản phẩm thành công');
+      setDialog({ type: null, productId: '', productTitle: '' });
+      fetchProducts();
     } catch (error: any) {
       console.error('Error hard deleting product:', error);
-      toast.error(error.message || 'Có lỗi xảy ra');
+      toast.error(error.message || 'Không thể xóa sản phẩm');
     } finally {
       setIsDeleting(false);
     }
@@ -302,9 +259,14 @@ export default function ProductsListAnt() {
       key: 'price',
       width: 150,
       render: (priceRange) => 
-        formatPrice(priceRange.minVariantPrice.amount, priceRange.minVariantPrice.currencyCode),
-      sorter: (a, b) => 
-        Number(a.priceRange.minVariantPrice.amount) - Number(b.priceRange.minVariantPrice.amount),
+        priceRange?.minVariantPrice 
+          ? formatPrice(priceRange.minVariantPrice.amount, priceRange.minVariantPrice.currencyCode)
+          : 'Liên hệ',
+      sorter: (a, b) => {
+        const priceA = Number(a.priceRange?.minVariantPrice?.amount || 0);
+        const priceB = Number(b.priceRange?.minVariantPrice?.amount || 0);
+        return priceA - priceB;
+      },
     },
     {
       title: 'Tồn kho',
@@ -457,16 +419,16 @@ export default function ProductsListAnt() {
 
       {/* Dialogs */}
       <DeleteConfirmDialog
-        open={deleteDialog.open}
-        onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}
+        open={dialog.type === 'delete'}
+        onOpenChange={(open) => !open && setDialog({ type: null, productId: '' })}
         onConfirm={confirmHardDelete}
-        productTitle={deleteDialog.productTitle}
+        productTitle={dialog.productTitle || ''}
         isLoading={isDeleting}
       />
 
       <ConfirmDialog
-        open={archiveDialog.open}
-        onOpenChange={(open) => setArchiveDialog({ ...archiveDialog, open })}
+        open={dialog.type === 'archive'}
+        onOpenChange={(open) => !open && setDialog({ type: null, productId: '' })}
         onConfirm={confirmArchive}
         title="Lưu trữ sản phẩm?"
         description="Sản phẩm sẽ không còn hiển thị trên trang web. Bạn có thể khôi phục lại sau."
@@ -475,8 +437,8 @@ export default function ProductsListAnt() {
       />
 
       <ConfirmDialog
-        open={restoreDialog.open}
-        onOpenChange={(open) => setRestoreDialog({ ...restoreDialog, open })}
+        open={dialog.type === 'restore'}
+        onOpenChange={(open) => !open && setDialog({ type: null, productId: '' })}
         onConfirm={confirmRestore}
         title="Khôi phục sản phẩm?"
         description="Sản phẩm sẽ được chuyển về trạng thái Hoạt động và hiển thị trở lại trên trang web."

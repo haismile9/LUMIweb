@@ -43,7 +43,7 @@ export function ConfirmDialog({
       ]}
       title={title}
       width={480}
-      destroyOnClose
+      destroyOnHidden
     >
       <div className="text-sm">{description}</div>
     </Modal>

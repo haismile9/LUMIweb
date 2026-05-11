@@ -7,6 +7,7 @@ const { Text, Title } = Typography;
 
 interface Variant {
   id?: string;
+  tempId?: string;
   title: string;
   sku: string | null;
   price: string | number;
@@ -52,6 +53,7 @@ export const VariantsManager: React.FC<Props> = ({ product, onUpdate }) => {
     setLocalVariants([
       ...localVariants,
       {
+        tempId: crypto.randomUUID(),
         title: `Biến thể mới`,
         sku: '',
         price: 0,
@@ -169,7 +171,7 @@ export const VariantsManager: React.FC<Props> = ({ product, onUpdate }) => {
         columns={columns}
         pagination={false}
         size="small"
-        rowKey={(record, index) => record.id || `new-${index}`}
+        rowKey={(record) => record.id || record.tempId || crypto.randomUUID()}
         footer={() => (
           <Button 
             type="dashed" 

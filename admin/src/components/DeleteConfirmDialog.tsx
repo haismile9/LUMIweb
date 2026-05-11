@@ -21,7 +21,7 @@ export function DeleteConfirmDialog({
       onCancel={() => onOpenChange(false)}
       title={<span className="text-lg font-semibold">Xóa vĩnh viễn sản phẩm?</span>}
       width={480}
-      destroyOnClose
+      destroyOnHidden
       footer={[
         <Button key="cancel" onClick={() => onOpenChange(false)} disabled={isLoading}>
           Hủy

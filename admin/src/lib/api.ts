@@ -218,6 +218,7 @@ export const productsAPI = {
     search?: string;
     categoryId?: string;
     sort?: string;
+    status?: string;
   }) => {
     const queryParams = new URLSearchParams();
     if (params?.page) queryParams.append('page', params.page.toString());
@@ -225,22 +226,23 @@ export const productsAPI = {
     if (params?.search) queryParams.append('search', params.search);
     if (params?.categoryId) queryParams.append('categoryId', params.categoryId);
     if (params?.sort) queryParams.append('sort', params.sort);
+    if (params?.status) queryParams.append('status', params.status);
     
     return apiCall<any>(`/products?${queryParams}`);
   },
 
   getById: (id: string) => apiCall<any>(`/products/id/${id}`),
 
-  create: (data: FormData) => 
+  create: (data: any) => 
     apiCall<any>('/products', {
       method: 'POST',
-      body: data,
+      body: JSON.stringify(data),
     }),
 
-  update: (id: string, data: FormData) =>
+  update: (id: string, data: any) =>
     apiCall<any>(`/products/${id}`, {
       method: 'PUT',
-      body: data,
+      body: JSON.stringify(data),
     }),
 
   updateVariants: (productId: string, variants: any[]) =>
@@ -252,6 +254,16 @@ export const productsAPI = {
   delete: (id: string) =>
     apiCall<any>(`/products/${id}`, {
       method: 'DELETE',
+    }),
+
+  hardDelete: (id: string) =>
+    apiCall<any>(`/products/${id}?permanent=true`, {
+      method: 'DELETE',
+    }),
+
+  restore: (id: string) =>
+    apiCall<any>(`/products/${id}/restore`, {
+      method: 'PUT',
     }),
 };
 
@@ -697,4 +709,24 @@ export const settingsAPI = {
     apiCall<any>(`/settings/${key}`, {
       method: 'DELETE',
     }),
+};
+// Storage API
+export const storageAPI = {
+  upload: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiCall<any>('/storage/upload', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  uploadMultiple: (files: File[]) => {
+    const formData = new FormData();
+    files.forEach(file => formData.append('files', file));
+    return apiCall<any>('/storage/uploads', {
+      method: 'POST',
+      body: formData,
+    });
+  },
 };

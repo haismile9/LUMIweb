@@ -25,7 +25,7 @@ import {
   SaveOutlined,
 } from '@ant-design/icons';
 import type { UploadFile, UploadProps } from 'antd';
-import { productsAPI, categoriesAPI, getImageUrl } from '@/lib/api';
+import { productsAPI, categoriesAPI, getImageUrl, storageAPI } from '@/lib/api';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -58,6 +58,9 @@ export default function ProductEditAnt() {
     },
   ]);
 
+  const titleValue = Form.useWatch('title', form);
+  const handleValue = Form.useWatch('handle', form);
+
   useEffect(() => {
     if (id) {
       fetchProduct();
@@ -76,8 +79,9 @@ export default function ProductEditAnt() {
         description: product.description || '',
         categoryId: product.categoryId || '',
         availableForSale: product.availableForSale ?? true,
+        status: product.status || 'DRAFT',
         isFeatured: product.isFeatured || false,
-        tags: product.tags?.join(', ') || '',
+        tags: product.tags || [],
         seoTitle: product.seoTitle || '',
         seoDescription: product.seoDescription || '',
       });
@@ -154,39 +158,62 @@ export default function ProductEditAnt() {
     setLoading(true);
 
     try {
-      const submitData = new FormData();
+      // 1. Upload new images first
+      let newUploadedImages: { url: string; altText: string; position: number }[] = [];
+      
+      const filesToUpload = fileList
+        .filter((file) => file.originFileObj)
+        .map((file) => file.originFileObj as File);
 
-      submitData.append('title', values.title);
-      submitData.append('handle', values.handle);
-      submitData.append('description', values.description || '');
-      submitData.append('categoryId', values.categoryId || '');
-      submitData.append('availableForSale', String(values.availableForSale ?? true));
-      submitData.append('isFeatured', String(values.isFeatured ?? false));
-      submitData.append('tags', values.tags || '');
-      submitData.append('seoTitle', values.seoTitle || '');
-      submitData.append('seoDescription', values.seoDescription || '');
-
-      submitData.append('variants', JSON.stringify(variants));
-
-      // Add new images
-      fileList.forEach((file) => {
-        if (file.originFileObj) {
-          submitData.append('images', file.originFileObj);
-        }
-      });
-
-      // Preserve existing images
-      if (existingImages.length > 0) {
-        submitData.append('existingImages', JSON.stringify(existingImages));
+      if (filesToUpload.length > 0) {
+        const uploadPromises = filesToUpload.map(async (file, index) => {
+          const response = await storageAPI.upload(file);
+          return {
+            url: response.url,
+            altText: values.title,
+            position: existingImages.length + index,
+          };
+        });
+        newUploadedImages = await Promise.all(uploadPromises);
       }
 
-      await productsAPI.update(id!, submitData);
+      // 2. Combine existing and new images
+      const allImages = [
+        ...existingImages.map((img, idx) => ({
+          url: img.url,
+          altText: img.altText || values.title,
+          position: idx,
+        })),
+        ...newUploadedImages,
+      ];
+
+      // 3. Prepare JSON data
+      const productData = {
+        title: values.title,
+        handle: values.handle,
+        description: values.description || '',
+        descriptionHtml: values.description || '',
+        categoryId: values.categoryId || '',
+        status: values.status || 'DRAFT',
+        availableForSale: values.availableForSale ?? true,
+        isFeatured: values.isFeatured ?? false,
+        tags: values.tags || [],
+        seoTitle: values.seoTitle || '',
+        seoDescription: values.seoDescription || '',
+        images: allImages,
+        variants: variants.map((v) => ({
+          title: v.title,
+          sku: v.sku,
+          price: Number(v.price),
+          compareAtPrice: v.compareAtPrice ? Number(v.compareAtPrice) : undefined,
+          inventoryQuantity: v.inventoryQuantity,
+        })),
+      };
+
+      await productsAPI.update(id!, productData);
 
       message.success('Cập nhật sản phẩm thành công!');
-
-      setTimeout(() => {
-        window.location.reload();
-      }, 800);
+      await fetchProduct();
     } catch (err: any) {
       console.error('Error:', err);
       message.error(err.message || 'Có lỗi xảy ra');
@@ -215,7 +242,7 @@ export default function ProductEditAnt() {
           <Title level={3} style={{ margin: 0 }}>
             Chỉnh sửa sản phẩm
           </Title>
-          <Text type="secondary">{form.getFieldValue('title')}</Text>
+          <Text type="secondary">{titleValue}</Text>
         </div>
       </div>
 
@@ -227,7 +254,7 @@ export default function ProductEditAnt() {
         <Row gutter={24}>
           {/* Main Content */}
           <Col xs={24} lg={16}>
-            <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+            <Space direction="vertical" size="large" style={{ width: '100%' }}>
               {/* Basic Info */}
               <Card title="Thông tin cơ bản">
                 <Form.Item
@@ -242,7 +269,7 @@ export default function ProductEditAnt() {
                   label="Handle (URL)"
                   name="handle"
                   rules={[{ required: true, message: 'Vui lòng nhập handle' }]}
-                  extra={`/product/${form.getFieldValue('handle') || 'slug'}`}
+                  extra={`/product/${handleValue || 'slug'}`}
                 >
                   <Input placeholder="iphone-15-pro-max" />
                 </Form.Item>
@@ -302,7 +329,7 @@ export default function ProductEditAnt() {
 
               {/* Variants */}
               <Card title="Biến thể sản phẩm">
-                <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                   {variants.map((variant, index) => (
                     <Card
                       key={index}
@@ -407,6 +434,14 @@ export default function ProductEditAnt() {
             <Space direction="vertical" size="large" style={{ width: '100%' }}>
               {/* Status */}
               <Card title="Trạng thái">
+                <Form.Item name="status" label="Trạng thái" style={{ marginBottom: 16 }}>
+                  <Select>
+                    <Select.Option value="ACTIVE">Active</Select.Option>
+                    <Select.Option value="DRAFT">Draft</Select.Option>
+                    <Select.Option value="ARCHIVED">Archived</Select.Option>
+                  </Select>
+                </Form.Item>
+
                 <Form.Item name="availableForSale" valuePropName="checked" style={{ marginBottom: 16 }}>
                   <Space>
                     <Switch />
@@ -438,13 +473,13 @@ export default function ProductEditAnt() {
               {/* Tags */}
               <Card title="Tags">
                 <Form.Item name="tags" style={{ marginBottom: 0 }}>
-                  <Input placeholder="Ngăn cách bằng dấu phẩy" />
+                  <Select mode="tags" placeholder="Nhập tag và Enter" open={false} />
                 </Form.Item>
               </Card>
 
               {/* Actions */}
               <Divider />
-              <Space orientation="vertical" style={{ width: '100%' }}>
+              <Space direction="vertical" style={{ width: '100%' }}>
                 <Button
                   type="primary"
                   htmlType="submit"

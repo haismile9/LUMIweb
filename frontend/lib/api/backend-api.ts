@@ -62,7 +62,9 @@ async function backendFetch<T>(
   options?: RequestInit & { requiresAuth?: boolean }
 ): Promise<T> {
   try {
-    const url = `${BACKEND_API_URL}${endpoint}`;
+    const baseUrl = BACKEND_API_URL.endsWith('/') ? BACKEND_API_URL.slice(0, -1) : BACKEND_API_URL;
+    const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+    const url = `${baseUrl}${cleanEndpoint}`;
     const token = await getToken();
     const requiresAuth = options?.requiresAuth ?? false;
     
