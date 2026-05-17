@@ -8,12 +8,11 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useState, useEffect } from 'react';
 import { Lock, Mail, Phone, User as UserIcon } from 'lucide-react';
 import { authApi } from '@/lib/api-client';
-import { useAppSelector, useAppDispatch } from '@/store/hooks';
-import { updateProfile as updateProfileAction } from '@/store/slices/authSlice';
+import { useAuthStore } from '@/store/auth-store';
 
 export default function SettingsPage() {
-  const dispatch = useAppDispatch();
-  const user = useAppSelector((state) => state.auth.user);
+  const user = useAuthStore((state) => state.user);
+  const updateProfile = useAuthStore((state) => state.updateProfile);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -56,10 +55,10 @@ export default function SettingsPage() {
     setLoading(true);
 
     try {
-      await dispatch(updateProfileAction({ name, phone })).unwrap();
+      await updateProfile({ name, phone });
       setSuccess('Cập nhật thông tin thành công');
     } catch (err: any) {
-      setError(err || 'Không thể cập nhật thông tin');
+      setError(err.message || 'Không thể cập nhật thông tin');
     } finally {
       setLoading(false);
     }

@@ -16,8 +16,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
-import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { logout as logoutAction } from '@/store/slices/authSlice';
+import { useAuthStore } from '@/store/auth-store';
+import { useCartStore } from '@/store/cart-store';
 import { authApi } from '@/lib/api-client';
 import wishlistActiveIcon from '@/components/icons/Y2k/Wishlist-on.png';
 
@@ -66,8 +66,9 @@ export default function AccountLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const dispatch = useAppDispatch();
-  const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const logout = useAuthStore((state) => state.logout);
+  const clearCart = useCartStore((state) => state.clearCart);
 
   const handleLogout = async () => {
     if (isAuthenticated) {
@@ -78,13 +79,19 @@ export default function AccountLayout({
       }
     }
     
-    // Dispatch logout action to clear Redux state
-    dispatch(logoutAction());
-    
-    // Clear all localStorage items
-    localStorage.removeItem('user');
-    localStorage.removeItem('persist:root'); // Clear Redux Persist
-    
+    // Clear Zustand state
+    clearCart();
+    logout();
+
+    // Clear persisted storage and other local keys
+    try {
+      localStorage.removeItem('user');
+      localStorage.removeItem('lumi_cart_id');
+      localStorage.removeItem('cartId');
+    } catch (e) {
+      console.warn('Error clearing persisted storage on logout', e);
+    }
+
     // Redirect to login
     router.push('/login');
   };

@@ -4,7 +4,7 @@ import { ArrowRight, PlusCircleIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { useAppSelector } from '@/store/hooks';
+import { useCartStore } from '@/store/cart-store';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from '../ui/button';
 import { Loader } from '../ui/loader';
@@ -19,7 +19,7 @@ const CartContainer = ({ children, className }: { children: React.ReactNode; cla
 };
 
 const CartItems = ({ closeCart }: { closeCart: () => void }) => {
-  const cart = useAppSelector((state) => state.cart);
+  const cart = useCartStore();
 
   if (!cart || cart.items.length === 0) return <></>;
 
@@ -71,21 +71,10 @@ const CartItems = ({ closeCart }: { closeCart: () => void }) => {
 
 
 export default function CartModal() {
-  const cart = useAppSelector((state) => state.cart);
+  const cart = useCartStore();
   const [isOpen, setIsOpen] = useState(false);
-  const prevItemCountRef = useRef(cart?.totalItems || 0);
 
   useBodyScrollLock(isOpen);
-
-  useEffect(() => {
-    if (!cart) return;
-
-    // Open cart when items are added (not on initial load)
-    if (cart.totalItems > prevItemCountRef.current && prevItemCountRef.current > 0) {
-      setIsOpen(true);
-    }
-    prevItemCountRef.current = cart.totalItems;
-  }, [cart]);
 
   useEffect(() => {
     const handleEscapeKey = (event: KeyboardEvent) => {
@@ -179,7 +168,7 @@ export default function CartModal() {
 
 function CheckoutButton({ closeCart }: { closeCart: () => void }) {
   const { pending } = useFormStatus();
-  const cart = useAppSelector((state) => state.cart);
+  const cart = useCartStore();
   const router = useRouter();
 
   const isLoading = pending;

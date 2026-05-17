@@ -3,7 +3,7 @@ import { Playwrite_IE, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { Toaster } from 'sonner';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
-import { ReduxProvider } from '@/store/provider';
+import { AppProvider } from '@/store/provider';
 import { DebugGrid } from '@/components/debug-grid';
 import { isDevelopment, API_BASE_URL } from '@/lib/constants';
 import { getCollections } from '@/lib/api';
@@ -68,7 +68,7 @@ export default async function RootLayout({
         suppressHydrationWarning
       >
         <V0Provider isV0={isV0}>
-          <ReduxProvider>
+          <AppProvider>
             <NuqsAdapter>
               <main data-vaul-drawer-wrapper="true">
                 <Header collections={collections} />
@@ -83,7 +83,7 @@ export default async function RootLayout({
               {isDevelopment && <DebugGrid />}
               <Toaster closeButton position="bottom-right" />
             </NuqsAdapter>
-          </ReduxProvider>
+          </AppProvider>
           {isV0 && <V0Setup />}
         </V0Provider>
       </body>

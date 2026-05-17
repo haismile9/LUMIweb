@@ -2,15 +2,21 @@ import { notFound } from 'next/navigation';
 import backendAPI from '@/lib/api/backend-api';
 import Link from 'next/link';
 import CheckoutForm from '@/components/checkout/checkout-form';
+import { cookies } from 'next/headers';
 
 export const dynamic = 'force-dynamic';
 
 export default async function CheckoutPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const cookieStore = await cookies();
 
   let cart;
   try {
-    const response = await backendAPI.getCart(id);
+    const response = await backendAPI.getCart(id, {
+      headers: {
+        Cookie: cookieStore.toString(),
+      },
+    });
     cart = response.data;
   } catch (error) {
     console.error('Error fetching cart:', error);

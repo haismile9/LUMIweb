@@ -10,12 +10,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { useAppDispatch } from '@/store/hooks';
-import { loginUser, loginWithGoogleUser } from '@/store/slices/authSlice';
+import { useAuthStore } from '@/store/auth-store';
 
 export default function LoginPage() {
   const router = useRouter();
-  const dispatch = useAppDispatch();
+  const loginUser = useAuthStore((state) => state.loginUser);
+  const loginWithGoogleUser = useAuthStore((state) => state.loginWithGoogleUser);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -29,7 +29,7 @@ export default function LoginPage() {
 
     try {
       console.log('🔐 Logging in with email:', email);
-      const result = await dispatch(loginUser({ email, password })).unwrap();
+      const result = await loginUser({ email, password });
       console.log('✅ Login successful:', result);
       console.log('👤 User role:', result.user?.role);
       
@@ -37,7 +37,7 @@ export default function LoginPage() {
       router.push('/');
     } catch (err: any) {
       console.error('❌ Login failed:', err);
-      setError(err || 'Đã xảy ra lỗi trong quá trình đăng nhập');
+      setError(err.message || 'Đã xảy ra lỗi trong quá trình đăng nhập');
     } finally {
       setLoading(false);
     }
@@ -53,10 +53,10 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      await dispatch(loginWithGoogleUser({ idToken: credentialResponse.credential })).unwrap();
+      await loginWithGoogleUser({ idToken: credentialResponse.credential });
       router.push('/');
     } catch (err: any) {
-      setError(err || 'Đăng nhập Google thất bại');
+      setError(err.message || 'Đăng nhập Google thất bại');
     } finally {
       setLoading(false);
     }

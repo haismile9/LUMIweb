@@ -2,8 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAppDispatch } from '@/store/hooks';
-import { clearCart } from '@/store/slices/cartSlice';
+import { useCartStore } from '@/store/cart-store';
 import backendAPI from '@/lib/api/backend-api';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -21,15 +20,15 @@ export default function OrderSuccessPage({
   params: Promise<{ orderNumber: string }> 
 }) {
   const router = useRouter();
-  const dispatch = useAppDispatch();
+  const clearCart = useCartStore((state) => state.clearCart);
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Clear Redux cart state when accessing order success page
-    dispatch(clearCart());
-    console.log('✅ Redux cart cleared on order success page');
+    // Clear Zustand cart state when accessing order success page
+    clearCart();
+    console.log('✅ Zustand cart cleared on order success page');
     
     async function loadOrder() {
       try {
@@ -45,7 +44,8 @@ export default function OrderSuccessPage({
         }
 
         const response = await backendAPI.getOrderByNumber(orderNumber, email);
-        setOrder(response.data);
+        const orderData = response ? (response.data || response) : null;
+        setOrder(orderData);
       } catch (err: any) {
         console.error('Error fetching order:', err);
         setError('Không thể tải thông tin đơn hàng.');
@@ -85,7 +85,7 @@ export default function OrderSuccessPage({
   return (
     <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
       {/* Success Header */}
-      <div className="text-center mb-12">
+      <div className="text-center mb-12 no-print">
         <div className="flex justify-center mb-4">
           <CheckCircle className="h-16 w-16 text-green-500" />
         </div>
@@ -97,16 +97,35 @@ export default function OrderSuccessPage({
         </p>
       </div>
 
+      {/* Print-only Invoice Header */}
+      <div className="hidden print:flex items-center justify-between border-b-2 border-gray-300 pb-4 mb-6">
+        <div className="flex items-center gap-3">
+          <div className="bg-black p-2 rounded flex items-center justify-center h-12 w-12">
+            <img src="/LUMI.svg" alt="LUMI Logo" className="h-8 w-auto object-contain" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold tracking-wider text-black">LUMI EYEWEAR</h2>
+            <p className="text-[10px] text-gray-500 leading-none mt-1">Website: www.lumi.com | Hotline: 1900 xxxx</p>
+            <p className="text-[10px] text-gray-500 leading-none mt-0.5">Địa chỉ: 123 Đường Ba Tháng Hai, Quận 10, TP. HCM</p>
+          </div>
+        </div>
+        <div className="text-right text-xs">
+          <h1 className="text-lg font-extrabold text-black tracking-tight">XÁC NHẬN ĐƠN HÀNG</h1>
+          <p className="text-gray-500 mt-1">Mã đơn hàng: <span className="font-bold text-black">{order.orderNumber}</span></p>
+          <p className="text-gray-500">Ngày đặt: {new Date(order.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} {new Date(order.createdAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}</p>
+        </div>
+      </div>
+
       {/* Order Details Card */}
       <div className="bg-white rounded-lg shadow-md p-6 mb-8">
         <div className="border-b pb-4 mb-4">
           <h2 className="text-xl font-semibold mb-2">Chi tiết đơn hàng</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-            <div>
+            <div className="print:hidden">
               <p className="text-gray-600">Mã đơn hàng:</p>
               <p className="font-semibold text-lg">{order.orderNumber}</p>
             </div>
-            <div>
+            <div className="print:hidden">
               <p className="text-gray-600">Ngày đặt hàng:</p>
               <p className="font-semibold">
                 {new Date(order.createdAt).toLocaleDateString('vi-VN', {
@@ -254,7 +273,7 @@ export default function OrderSuccessPage({
       )}
 
       {/* Next Steps */}
-      <div className="bg-gray-50 rounded-lg p-6 mb-8">
+      <div className="bg-gray-50 rounded-lg p-6 mb-8 no-print">
         <h3 className="font-semibold mb-3">Bước tiếp theo</h3>
         <ul className="space-y-2 text-sm text-gray-700">
           <li className="flex items-start">
@@ -293,7 +312,7 @@ export default function OrderSuccessPage({
       </div>
 
       {/* Support Info */}
-      <div className="mt-12 text-center text-sm text-gray-600">
+      <div className="mt-12 text-center text-sm text-gray-600 no-print">
         <p>Cần hỗ trợ? Liên hệ chúng tôi qua:</p>
         <p className="mt-2">
           Email: <a href="mailto:support@lumi.com" className="text-black underline">support@lumi.com</a>

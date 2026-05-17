@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useAppSelector } from '@/store/hooks';
+import { useAuthStore } from '@/store/auth-store';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -13,7 +13,7 @@ import { authApi } from '@/lib/api-client';
 function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const userToken = useAppSelector((state) => state.auth.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState('');
   const [token, setToken] = useState('');
@@ -47,8 +47,8 @@ function VerifyEmailContent() {
   };
 
   const handleResendVerification = async () => {
-    // This would need a token from Redux state if user is logged in
-    if (!userToken) {
+    // This would need active session check from Redux state if user is logged in
+    if (!isAuthenticated) {
       router.push('/login');
       return;
     }

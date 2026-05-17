@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import backendAPI from '@/lib/api/backend-api';
-import { useAppSelector, useAppDispatch } from '@/store/hooks';
-import { clearCart } from '@/store/slices/cartSlice';
-import { useGetAddressesQuery, useUpdateAddressMutation } from '@/store/api/apiSlice';
+import { useAuthStore } from '@/store/auth-store';
+import { useCartStore } from '@/store/cart-store';
+import { useGetAddresses, useUpdateAddress } from '@/hooks/use-addresses-query';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -47,10 +47,10 @@ interface CheckoutFormProps {
 
 export default function CheckoutForm({ cart }: CheckoutFormProps) {
   const router = useRouter();
-  const dispatch = useAppDispatch();
-  const user = useAppSelector((state) => state.auth.user);
-  const { data: addressesData, isLoading: isLoadingAddresses } = useGetAddressesQuery(undefined, {
-    skip: !user, // Only fetch if user is logged in
+  const user = useAuthStore((state) => state.user);
+  const clearCart = useCartStore((state) => state.clearCart);
+  const { data: addressesData, isLoading: isLoadingAddresses } = useGetAddresses({
+    enabled: !!user, // Only fetch if user is logged in
   });
   
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -60,7 +60,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingAddressData, setEditingAddressData] = useState<any>(null);
-  const [updateAddress, { isLoading: isUpdatingAddress }] = useUpdateAddressMutation();
+  const { mutateAsync: updateAddress, isPending: isUpdatingAddress } = useUpdateAddress();
 
   // Shipping Methods State
   const [shippingMethods, setShippingMethods] = useState<any[]>([]);
@@ -240,7 +240,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
         shippingMethodCode: selectedShippingMethod,
         customerNote: formData.notes,
         ...(appliedCoupon && { couponCode: appliedCoupon.code }),
-        ...(!user && { email: formData.email }),
+        email: formData.email || user?.email || undefined,
       };
 
       if (selectedAddressId && !useNewAddress) {
@@ -261,18 +261,11 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
       const response = await backendAPI.createOrder(orderData);
       const order = response.order;
 
-      // Clear cart after successful order
-      try {
-        await backendAPI.clearCart(cart.id);
-      } catch (clearError) {
-        console.warn('⚠️ Frontend cart clear failed:', clearError);
-      }
-
-      // Clear Redux cart state
-      dispatch(clearCart());
+      // Clear Zustand cart state
+      clearCart();
 
       // Store email in sessionStorage for order verification
-      sessionStorage.setItem('orderEmail', formData.email);
+      sessionStorage.setItem('orderEmail', formData.email || user?.email || '');
 
       // Handle payment redirects for VNPay/MoMo/SePay
       if (formData.paymentMethod === 'vnpay') {
@@ -820,22 +813,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
       
               </div>
 
-              <div className="mt-6 pt-6 border-t">
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !selectedShippingMethod}
-                  className="w-full rounded-md bg-black px-6 py-3 text-white font-medium hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
-                >
-                  {isSubmitting ? 'Đang xử lý...' : formData.paymentMethod === 'vnpay' || formData.paymentMethod === 'momo' || formData.paymentMethod === 'sepay' ? 'Đặt hàng & Thanh toán' : 'Đặt hàng'}
-                </button>
-                <p className="mt-4 text-center text-sm text-gray-600">
-                  Bằng việc đặt hàng, bạn đồng ý với{' '}
-                  <Link href="/terms" className="underline hover:text-black">
-                    Điều khoản & Điều kiện
-                  </Link>
-                  {' '}của chúng tôi
-                </p>
-              </div>
+             
             </div>
           </div>
         </div>
@@ -962,6 +940,22 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
               >
                 ← Tiếp tục mua sắm
               </Link>
+               <div className="mt-6 pt-6 border-t">
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !selectedShippingMethod}
+                  className="w-full rounded-md bg-black px-6 py-3 text-white font-medium hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                >
+                  {isSubmitting ? 'Đang xử lý...' : formData.paymentMethod === 'vnpay' || formData.paymentMethod === 'momo' || formData.paymentMethod === 'sepay' ? 'Đặt hàng & Thanh toán' : 'Đặt hàng'}
+                </button>
+                <p className="mt-4 text-center text-sm text-gray-600">
+                  Bằng việc đặt hàng, bạn đồng ý với{' '}
+                  <Link href="/terms" className="underline hover:text-black">
+                    Điều khoản & Điều kiện
+                  </Link>
+                  {' '}của chúng tôi
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -996,13 +990,13 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                     province: formData.get('province') as string,
                     phone: formData.get('phone') as string,
                     isDefault: editingAddressData.isDefault,
-                  }).unwrap();
+                  });
                   
                   toast.success('Cập nhật địa chỉ thành công!');
                   setIsEditModalOpen(false);
                   setEditingAddressData(null);
                 } catch (error: any) {
-                  toast.error(error?.data?.message || 'Không thể cập nhật địa chỉ');
+                  toast.error(error?.message || 'Không thể cập nhật địa chỉ');
                 }
               }}
               className="space-y-4"

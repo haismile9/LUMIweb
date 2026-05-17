@@ -2,16 +2,13 @@
 
 import MobileMenu from './mobile-menu';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { LogoSvg } from './logo-svg';
 import CartModal from '@/components/cart/modal';
 import { NavItem } from '@/lib/types';
 import { Collection } from '@/lib/api/types';
-import { LogOut } from 'lucide-react';
-import { useAppSelector, useAppDispatch } from '@/store/hooks';
-import { logout } from '@/store/slices/authSlice';
-import { persistor } from '@/store/store';
+import { useAuthStore } from '@/store/auth-store';
 
 export const navItems: NavItem[] = [
   {
@@ -38,15 +35,10 @@ interface HeaderProps {
 
 export function Header({ collections }: HeaderProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const dispatch = useAppDispatch();
-  const user = useAppSelector((state) => state.auth.user);
+  
+  const user = useAuthStore((state) => state.user);
 
-  const handleLogout = async () => {
-    dispatch(logout());
-    await persistor.purge();
-    router.push('/login');
-  };
+  // Logout moved to Account page; header no longer shows logout button.
 
   return (
     <header className="grid fixed top-0 left-0 z-50 grid-cols-3 items-start w-full p-sides md:grid-cols-12 md:gap-sides">
@@ -86,17 +78,7 @@ export function Header({ collections }: HeaderProps) {
               </Link>
             </li>
           )}
-          {user && (
-            <li>
-              <button
-                onClick={handleLogout}
-                className="font-semibold text-base transition-colors duration-200 flex items-center gap-1 text-foreground/50 hover:text-foreground"
-              >
-                <LogOut className="h-4 w-4" />
-                Đăng xuất
-              </button>
-            </li>
-          )}
+          {/* Logout moved to Account page */}
           {!user && (
             <li>
               <Link

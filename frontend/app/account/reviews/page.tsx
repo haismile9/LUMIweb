@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAppSelector } from '@/store/hooks';
+import { useAuthStore } from '@/store/auth-store';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,7 +28,7 @@ interface Review {
 
 export default function ReviewsPage() {
   const router = useRouter();
-  const token = useAppSelector((state) => state.auth.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -37,10 +37,10 @@ export default function ReviewsPage() {
 
   useEffect(() => {
     fetchReviews();
-  }, [page, token]);
+  }, [page, isAuthenticated]);
 
   const fetchReviews = async () => {
-    if (!token) {
+    if (!isAuthenticated) {
       router.push('/login');
       return;
     }

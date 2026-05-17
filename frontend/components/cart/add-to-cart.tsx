@@ -9,9 +9,8 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Loader } from '../ui/loader';
-import { useAppSelector, useAppDispatch } from '@/store/hooks';
-import { useAddCartItemMutation } from '@/store/api/apiSlice';
-import { setCart } from '@/store/slices/cartSlice';
+import { useCartStore } from '@/store/cart-store';
+import { useAddCartItem } from '@/hooks/use-cart-query';
 import { extractProductId, transformCartResponse } from '@/lib/cart-utils';
 import { toast } from 'sonner';
 import { getShopifyProductId } from '@/lib/api/utils';
@@ -48,9 +47,8 @@ export function AddToCartButton({
   icon = <PlusCircleIcon />,
   ...buttonProps
 }: AddToCartButtonProps) {
-  const dispatch = useAppDispatch();
-  const cartId = useAppSelector((state) => state.cart.cartId);
-  const [addCartItem, { isLoading }] = useAddCartItemMutation();
+  const cartId = useCartStore((state) => state.cartId);
+  const { mutateAsync: addCartItem, isPending: isLoading } = useAddCartItem();
 
   // Resolve variant locally only for variantless products (purely synchronous)
   const resolvedVariant = useMemo(() => {
@@ -80,15 +78,13 @@ export function AddToCartButton({
         productId,
         variantId: variantId || undefined,
         quantity: 1,
-      }).unwrap();
+      });
 
-      if (result.success && result.data) {
-        const cartData = transformCartResponse(result.data);
-        dispatch(setCart(cartData));
+      if (result?.success && result?.data) {
         toast.success('Added to cart');
       }
     } catch (error: any) {
-      toast.error(error?.data?.message || 'Failed to add to cart');
+      toast.error(error?.message || 'Failed to add to cart');
     }
   };
 

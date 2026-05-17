@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useAppSelector } from '@/store/hooks';
+import { useAuthStore } from '@/store/auth-store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,7 +37,7 @@ interface ProductReviewsClientProps {
 }
 
 export function ProductReviewsClient({ productId, initialReviews }: ProductReviewsClientProps) {
-  const token = useAppSelector((state) => state.auth.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const [reviews, setReviews] = useState<Review[]>(initialReviews);
   const [loading, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -67,7 +67,7 @@ export function ProductReviewsClient({ productId, initialReviews }: ProductRevie
     setError('');
     setSuccess('');
 
-    if (!token) {
+    if (!isAuthenticated) {
       setError('Vui lòng đăng nhập để đánh giá');
       return;
     }

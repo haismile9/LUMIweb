@@ -1,36 +1,23 @@
 'use client';
 
-import { Provider } from 'react-redux';
-import { PersistGate } from 'redux-persist/integration/react';
-import { store, persistor } from './store';
 import { useEffect } from 'react';
-import { fetchCurrentUser } from './slices/authSlice';
-import { setCart } from './slices/cartSlice';
+import { useAuthStore } from './auth-store';
+import { useCartStore } from './cart-store';
 import { getOrCreateSessionId, getStoredCartId, storeCartId, transformCartResponse } from '@/lib/cart-utils';
 import { apiFetch } from '@/lib/api-client';
 
-export function ReduxProvider({ children }: { children: React.ReactNode }) {
-  useEffect(() => {
-    // Expose Redux state to window for backend-api.ts to access
-    if (typeof window !== 'undefined') {
-      // @ts-ignore
-      window.__REDUX_STATE__ = store.getState();
-      
-      // Update window.__REDUX_STATE__ whenever store changes
-      const unsubscribe = store.subscribe(() => {
-        // @ts-ignore
-        window.__REDUX_STATE__ = store.getState();
-      });
+import QueryProvider from '@/providers/query-provider';
 
-      return () => unsubscribe();
-    }
-  }, []);
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const user = useAuthStore((state) => state.user);
+  const fetchCurrentUser = useAuthStore((state) => state.fetchCurrentUser);
+  const setCart = useCartStore((state) => state.setCart);
 
   useEffect(() => {
-    // Fetch user on app load if token exists
-    const state = store.getState();
-    if (state.auth.token && !state.auth.user) {
-      store.dispatch(fetchCurrentUser());
+    // Fetch user on app load if authenticated but no user details
+    if (isAuthenticated && !user) {
+      fetchCurrentUser();
     }
 
     // Initialize cart from backend
@@ -48,8 +35,26 @@ export function ReduxProvider({ children }: { children: React.ReactNode }) {
           const result = await response.json();
           if (result.success && result.data) {
             const cartData = transformCartResponse(result.data);
-            store.dispatch(setCart(cartData));
+            setCart(cartData);
             storeCartId(cartData.cartId);
+          }
+        } else if (response.status === 403 || response.status === 404) {
+          // Stale cartId (often after logout) should fall back to a fresh guest cart.
+          try {
+            localStorage.removeItem('lumi_cart_id');
+            localStorage.removeItem('cartId');
+          } catch {
+            // ignore
+          }
+
+          const freshResponse = await apiFetch(`/cart?sessionId=${encodeURIComponent(sessionId)}`);
+          if (freshResponse.ok) {
+            const result = await freshResponse.json();
+            if (result.success && result.data) {
+              const cartData = transformCartResponse(result.data);
+              setCart(cartData);
+              storeCartId(cartData.cartId);
+            }
           }
         }
       } catch (error) {
@@ -58,14 +63,11 @@ export function ReduxProvider({ children }: { children: React.ReactNode }) {
     };
 
     initCart();
-  }, []);
+  }, [isAuthenticated, user, fetchCurrentUser, setCart]);
 
   return (
-    <Provider store={store}>
-      <PersistGate loading={null} persistor={persistor}>
-        {children}
-      </PersistGate>
-    </Provider>
+    <QueryProvider>
+      {children}
+    </QueryProvider>
   );
 }
-

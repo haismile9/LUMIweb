@@ -11,6 +11,11 @@ import { ShopLinks } from '../shop-links';
 import { Collection } from '@/lib/api/types';
 import { useBodyScrollLock } from '@/lib/hooks/use-body-scroll-lock';
 import { Menu } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useAuthStore } from '@/store/auth-store';
+import { useCartStore } from '@/store/cart-store';
+import { authApi } from '@/lib/api-client';
+import { useCallback } from 'react';
 
 
 interface MobileMenuProps {
@@ -19,7 +24,12 @@ interface MobileMenuProps {
 
 export default function MobileMenu({ collections }: MobileMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+  const clearCart = useCartStore((state) => state.clearCart);
   const openMobileMenu = () => setIsOpen(true);
   const closeMobileMenu = () => setIsOpen(false);
 
@@ -40,6 +50,37 @@ export default function MobileMenu({ collections }: MobileMenuProps) {
   useEffect(() => {
     closeMobileMenu();
   }, [pathname]);
+
+  const handleLogout = useCallback(async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+
+    try {
+      await authApi.logout();
+    } catch (err) {
+      console.warn('Server logout failed', err);
+    }
+
+    // Clear client state
+    clearCart();
+    logout();
+
+    try {
+      localStorage.removeItem('lumi_cart_id');
+      localStorage.removeItem('cartId');
+      localStorage.removeItem('user');
+    } catch (e) {
+      console.warn('Error removing localStorage keys during logout', e);
+    }
+
+    try {
+      closeMobileMenu();
+      router.push('/login');
+    } finally {
+      // MobileMenu also stays mounted on some navigations; reset flag.
+      setIsLoggingOut(false);
+    }
+  }, [isLoggingOut, logout, clearCart, router]);
 
   return (
     <>

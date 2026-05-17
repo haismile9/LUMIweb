@@ -85,6 +85,11 @@ function transformBackendProduct(backendProduct: any): Product {
     title: backendProduct.title,
     handle: backendProduct.handle,
     categoryId: backendProduct.categoryId || backendProduct.category?.id,
+    category: backendProduct.category ? {
+      id: backendProduct.category.id,
+      name: backendProduct.category.name,
+      handle: backendProduct.category.handle,
+    } : undefined,
     description: backendProduct.description || '',
     descriptionHtml: backendProduct.descriptionHtml || `<p>${backendProduct.description || ''}</p>`,
     featuredImage,

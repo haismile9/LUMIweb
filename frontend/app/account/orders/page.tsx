@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAppSelector } from '@/store/hooks';
+import { useAuthStore } from '@/store/auth-store';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,7 +24,7 @@ interface Order {
 
 export default function OrdersPage() {
   const router = useRouter();
-  const token = useAppSelector((state) => state.auth.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -33,10 +33,10 @@ export default function OrdersPage() {
 
   useEffect(() => {
     fetchOrders();
-  }, [page, token]);
+  }, [page, isAuthenticated]);
 
   const fetchOrders = async () => {
-    if (!token) {
+    if (!isAuthenticated) {
       router.push('/login');
       return;
     }

@@ -136,6 +136,11 @@ export type Product = {
   title: string;
   handle: string;
   categoryId?: string;
+  category?: {
+    id: string;
+    name: string;
+    handle: string;
+  };
   description: string;
   descriptionHtml: string;
   featuredImage: Image;

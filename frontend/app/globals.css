@@ -455,9 +455,58 @@ body,
     text-decoration: underline;
   }
   
-  /* Adjust spacing for print */
+  /* Adjust spacing for print to fit on 1 page */
   .mx-auto {
     margin-left: 0 !important;
     margin-right: 0 !important;
+  }
+  
+  /* Spacing Compression for single page print */
+  .py-16 {
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+  .mb-12 {
+    margin-bottom: 0.25rem !important;
+  }
+  .mb-8 {
+    margin-bottom: 0.25rem !important;
+  }
+  .p-6 {
+    padding: 0.75rem !important;
+  }
+  .py-3 {
+    padding-top: 0.125rem !important;
+    padding-bottom: 0.125rem !important;
+  }
+  .gap-4 {
+    gap: 0.25rem !important;
+  }
+  .mb-4 {
+    margin-bottom: 0.25rem !important;
+  }
+  .pb-4 {
+    padding-bottom: 0.25rem !important;
+  }
+  .pt-4 {
+    padding-top: 0.25rem !important;
+  }
+  .mt-12 {
+    margin-top: 0.25rem !important;
+  }
+  .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    --tw-space-y-backward: 0 !important;
+    margin-top: 0.5rem !important;
+  }
+  .space-y-2 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.125rem !important;
+  }
+  
+  /* Shrink product image thumbnail in print */
+  .h-20 {
+    height: 2.5rem !important;
+  }
+  .w-20 {
+    width: 2.5rem !important;
   }
 }

@@ -45,7 +45,7 @@ function PaymentResultContent() {
             '79': 'Nhập sai mật khẩu quá số lần quy định.',
             '99': 'Lỗi không xác định.',
           };
-          setMessage(errorMessages[vnpResponseCode] || `Thanh toán thất bại (Mã lỗi: ${vnpResponseCode})`);
+          setMessage(errorMessages[vnpResponseCode || ''] || `Thanh toán thất bại (Mã lỗi: ${vnpResponseCode})`);
         }
         return;
       }

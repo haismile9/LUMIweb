@@ -1,31 +1,26 @@
 'use client';
 
-import type { CartItem } from '@/store/slices/cartSlice';
+import type { CartItem } from '@/store/cart-store';
 import { Button } from '../ui/button';
-import { useAppSelector, useAppDispatch } from '@/store/hooks';
-import { useRemoveCartItemMutation } from '@/store/api/apiSlice';
-import { setCart } from '@/store/slices/cartSlice';
-import { transformCartResponse } from '@/lib/cart-utils';
+import { useCartStore } from '@/store/cart-store';
+import { useRemoveCartItem } from '@/hooks/use-cart-query';
 import { toast } from 'sonner';
 
 export function DeleteItemButton({ item }: { item: CartItem }) {
-  const dispatch = useAppDispatch();
-  const cartId = useAppSelector((state) => state.cart.cartId);
-  const [removeCartItem] = useRemoveCartItemMutation();
+  const cartId = useCartStore((state) => state.cartId);
+  const { mutateAsync: removeCartItem } = useRemoveCartItem();
 
   const handleRemove = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cartId) return;
 
     try {
-      const result = await removeCartItem({ cartId, itemId: item.id }).unwrap();
-      if (result.success && result.data) {
-        const cartData = transformCartResponse(result.data);
-        dispatch(setCart(cartData));
+      const result = await removeCartItem({ cartId, itemId: item.id });
+      if (result?.data) {
         toast.success('Item removed from cart');
       }
     } catch (error: any) {
-      toast.error(error?.data?.message || 'Failed to remove item');
+      toast.error(error?.message || 'Failed to remove item');
     }
   };
 

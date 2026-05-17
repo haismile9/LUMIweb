@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useAppSelector } from '@/store/hooks';
+import { useAuthStore } from '@/store/auth-store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -68,7 +68,7 @@ interface Order {
 export default function OrderDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const token = useAppSelector((state) => state.auth.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const orderNumber = params.orderNumber as string;
   
   const [order, setOrder] = useState<Order | null>(null);
@@ -87,12 +87,12 @@ export default function OrderDetailPage() {
   const [reviewError, setReviewError] = useState('');
 
   useEffect(() => {
-    if (!token) {
+    if (!isAuthenticated) {
       router.push('/login');
       return;
     }
     fetchOrderDetail();
-  }, [token, orderNumber]);
+  }, [isAuthenticated, orderNumber]);
 
   const fetchOrderDetail = async () => {
     setLoading(true);
@@ -129,7 +129,7 @@ export default function OrderDetailPage() {
   };
 
   const fetchReviewStatus = async (productIds: string[]) => {
-    if (!token || productIds.length === 0) return;
+    if (!isAuthenticated || productIds.length === 0) return;
 
     try {
       const response = await apiFetch('/reviews/check-status', {
@@ -150,7 +150,7 @@ export default function OrderDetailPage() {
   };
 
   const handleReviewSubmit = async () => {
-    if (!selectedProduct || !token) return;
+    if (!selectedProduct || !isAuthenticated) return;
 
     setSubmitting(true);
     setReviewError('');

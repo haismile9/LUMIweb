@@ -39,8 +39,21 @@ async function backendFetch<T>(
 
     if (!response.ok) {
       const errorBody = await response.text();
+      let errorMessage = `Backend API error: ${response.status}`;
+      try {
+        const parsedError = JSON.parse(errorBody);
+        if (parsedError.message) {
+          errorMessage = Array.isArray(parsedError.message) 
+            ? parsedError.message.join(', ') 
+            : parsedError.message;
+        }
+      } catch (e) {
+        // Not JSON, use raw text
+        if (errorBody) errorMessage = errorBody;
+      }
+      
       logBackendError(`Backend API HTTP error! Status: ${response.status}, Body: ${errorBody}`);
-      throw new Error(`Backend API error: ${response.status}`);
+      throw new Error(errorMessage);
     }
 
     const data = await response.json();
@@ -196,9 +209,9 @@ export const backendAPI = {
   },
 
   // Cart API
-  async getCart(cartId?: string) {
+  async getCart(cartId?: string, options?: RequestInit) {
     const queryString = cartId ? `?cartId=${cartId}` : '';
-    return backendFetch<{ data: any }>(`/cart${queryString}`);
+    return backendFetch<{ data: any }>(`/cart${queryString}`, options);
   },
 
   async createCart(sessionId?: string) {
@@ -213,21 +226,21 @@ export const backendAPI = {
     variantId?: string;
     quantity: number;
   }) {
-    return backendFetch<{ data: any }>(`/cart/${cartId}/items`, {
+    return backendFetch<{ success: boolean; data: any }>(`/cart/${cartId}/items`, {
       method: 'POST',
       body: JSON.stringify(item),
     });
   },
 
   async updateCartItem(cartId: string, itemId: string, quantity: number) {
-    return backendFetch<{ data: any }>(`/cart/${cartId}/items/${itemId}`, {
+    return backendFetch<{ success: boolean; data: any }>(`/cart/${cartId}/items/${itemId}`, {
       method: 'PUT',
       body: JSON.stringify({ quantity }),
     });
   },
 
   async removeFromCart(cartId: string, itemId: string) {
-    return backendFetch<{ data: any }>(`/cart/${cartId}/items/${itemId}`, {
+    return backendFetch<{ success: boolean; data: any }>(`/cart/${cartId}/items/${itemId}`, {
       method: 'DELETE',
     });
   },

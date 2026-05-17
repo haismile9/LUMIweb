@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { wishlistApi } from '@/lib/api-client';
-import { useAppSelector } from '@/store/hooks';
+import { useAuthStore } from '@/store/auth-store';
 import { useRouter } from 'next/navigation';
 import wishlistActiveIcon from '@/components/icons/Y2k/Wishlist-on.png';
 import wishlistInactiveIcon from '@/components/icons/Y2k/Wishlist-off.png';
@@ -27,17 +27,16 @@ export function WishlistButton({
 }: WishlistButtonProps) {
   const [isInWishlist, setIsInWishlist] = useState(false);
   const [loading, setLoading] = useState(false);
-  const user = useAppSelector((state) => state.auth.user);
-  const token = useAppSelector((state) => state.auth.token);
+  const user = useAuthStore((state) => state.user);
   const router = useRouter();
 
   useEffect(() => {
-    if (user && token) {
+    if (user) {
       checkWishlistStatus();
     } else {
       setIsInWishlist(false);
     }
-  }, [productId, user, token]);
+  }, [productId, user]);
 
   const checkWishlistStatus = async () => {
     try {
@@ -57,7 +56,7 @@ export function WishlistButton({
     e.preventDefault();
     e.stopPropagation();
 
-    if (!user || !token) {
+    if (!user) {
       router.push('/login');
       return;
     }

@@ -2,11 +2,9 @@
 
 import { Minus, Plus } from 'lucide-react';
 import clsx from 'clsx';
-import type { CartItem } from '@/store/slices/cartSlice';
-import { useAppSelector, useAppDispatch } from '@/store/hooks';
-import { useUpdateCartItemMutation, useRemoveCartItemMutation } from '@/store/api/apiSlice';
-import { setCart } from '@/store/slices/cartSlice';
-import { transformCartResponse } from '@/lib/cart-utils';
+import type { CartItem } from '@/store/cart-store';
+import { useCartStore } from '@/store/cart-store';
+import { useUpdateCartItem, useRemoveCartItem } from '@/hooks/use-cart-query';
 import { toast } from 'sonner';
 
 function SubmitButton({ type }: { type: 'plus' | 'minus' }) {
@@ -27,10 +25,9 @@ function SubmitButton({ type }: { type: 'plus' | 'minus' }) {
 }
 
 export function EditItemQuantityButton({ item, type }: { item: CartItem; type: 'plus' | 'minus' }) {
-  const dispatch = useAppDispatch();
-  const cartId = useAppSelector((state) => state.cart.cartId);
-  const [updateCartItem] = useUpdateCartItemMutation();
-  const [removeCartItem] = useRemoveCartItemMutation();
+  const cartId = useCartStore((state) => state.cartId);
+  const { mutateAsync: updateCartItem } = useUpdateCartItem();
+  const { mutateAsync: removeCartItem } = useRemoveCartItem();
   const nextQuantity = type === 'plus' ? item.quantity + 1 : item.quantity - 1;
 
   const handleUpdate = async (e: React.FormEvent) => {
@@ -40,21 +37,13 @@ export function EditItemQuantityButton({ item, type }: { item: CartItem; type: '
     try {
       if (nextQuantity === 0) {
         // Remove item if quantity becomes 0
-        const result = await removeCartItem({ cartId, itemId: item.id }).unwrap();
-        if (result.success && result.data) {
-          const cartData = transformCartResponse(result.data);
-          dispatch(setCart(cartData));
-        }
+        await removeCartItem({ cartId, itemId: item.id });
       } else {
         // Update quantity
-        const result = await updateCartItem({ cartId, itemId: item.id, quantity: nextQuantity }).unwrap();
-        if (result.success && result.data) {
-          const cartData = transformCartResponse(result.data);
-          dispatch(setCart(cartData));
-        }
+        await updateCartItem({ cartId, itemId: item.id, quantity: nextQuantity });
       }
     } catch (error: any) {
-      toast.error(error?.data?.message || 'Failed to update cart');
+      toast.error(error?.message || 'Failed to update cart');
     }
   };
 
