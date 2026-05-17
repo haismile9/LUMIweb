@@ -4,16 +4,16 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button, Tabs } from 'antd';
 import { Table, Input, Dropdown, Tag, Image } from 'antd';
 import type { TableColumnsType, TableProps } from 'antd';
-import { 
+import {
   Plus, Search,
-  MoreVertical, Package 
+  MoreVertical, Package
 } from 'lucide-react';
-import { 
-  EyeOutlined, 
-  EditOutlined, 
-  DeleteOutlined, 
+import {
+  EyeOutlined,
+  EditOutlined,
+  DeleteOutlined,
   RedoOutlined,
-  FileImageOutlined 
+  FileImageOutlined
 } from '@ant-design/icons';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -70,7 +70,7 @@ export default function ProductsListAnt() {
 
       setProducts(data.data || []);
       setTotal(data.pagination?.total || 0);
-      
+
       if (data.counts) {
         setCounts(data.counts);
       }
@@ -216,7 +216,7 @@ export default function ProductsListAnt() {
               height={48}
               className="rounded object-cover"
               preview={{
-                mask: <EyeOutlined />,
+                mask: <div className="flex items-center gap-2"><EyeOutlined /> Xem</div>,
               }}
             />
           ) : (
@@ -258,8 +258,8 @@ export default function ProductsListAnt() {
       dataIndex: 'priceRange',
       key: 'price',
       width: 150,
-      render: (priceRange) => 
-        priceRange?.minVariantPrice 
+      render: (priceRange) =>
+        priceRange?.minVariantPrice
           ? formatPrice(priceRange.minVariantPrice.amount, priceRange.minVariantPrice.currencyCode)
           : 'Liên hệ',
       sorter: (a, b) => {
@@ -377,7 +377,7 @@ export default function ProductsListAnt() {
               allowClear
             />
           </div>
-          </div>
+        </div>
 
         <Table
           columns={columns}
@@ -387,9 +387,9 @@ export default function ProductsListAnt() {
           onChange={handleTableChange}
           expandable={{
             expandedRowRender: (record) => (
-              <VariantsManager 
-                product={record} 
-                onUpdate={fetchProducts} 
+              <VariantsManager
+                product={record}
+                onUpdate={fetchProducts}
               />
             ),
             rowExpandable: (record) => record.variants !== undefined,

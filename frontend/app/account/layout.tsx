@@ -67,10 +67,10 @@ export default function AccountLayout({
   const pathname = usePathname();
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const token = useAppSelector((state) => state.auth.token);
+  const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
 
   const handleLogout = async () => {
-    if (token) {
+    if (isAuthenticated) {
       try {
         await authApi.logout();
       } catch (error) {
@@ -82,7 +82,6 @@ export default function AccountLayout({
     dispatch(logoutAction());
     
     // Clear all localStorage items
-    localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('persist:root'); // Clear Redux Persist
     

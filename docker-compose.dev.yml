@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  # Redis - Used for caching and sessions
+  redis:
+    image: redis:7-alpine
+    container_name: lumi-redis-dev
+    ports:
+      - "6379:6379"
+    restart: always
+
+  # PostgreSQL - Main database
+  # Note: mapped to 5433 to match your .env configuration
+  postgres:
+    image: postgres:14-alpine
+    container_name: lumi-postgres-dev
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: YOUR_POSTGRES_PASSWORD
+      POSTGRES_DB: LUMI
+    ports:
+      - "5433:5432"
+    restart: always
+
+  # MinIO - Object storage (S3 compatible)
+  minio:
+    image: minio/minio:latest
+    container_name: lumi-minio-dev
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: secret123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    restart: always

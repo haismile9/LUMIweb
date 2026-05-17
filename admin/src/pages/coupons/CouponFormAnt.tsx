@@ -44,7 +44,7 @@ export default function CouponFormAnt() {
     try {
       setLoading(true);
       const response = await couponsAPI.getById(id!);
-      const data = response.data;
+      const data = response.data || response;
       
       const formValues: CouponFormValues = {
         code: data.code || '',

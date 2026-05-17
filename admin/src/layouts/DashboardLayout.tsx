@@ -1,5 +1,5 @@
 import { ReactNode, useMemo } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { logout } from '../store/slices/authSlice';
 import { 
@@ -15,6 +15,7 @@ import {
   Tag,
   Truck
 } from 'lucide-react';
+import { authAPI } from '../lib/api';
 import { Breadcrumb, Avatar, Dropdown, Badge, message } from 'antd';
 import { 
   BellOutlined, 
@@ -27,7 +28,7 @@ import {
 import type { MenuProps } from 'antd';
 
 interface DashboardLayoutProps {
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
@@ -35,7 +36,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.auth.user);
-  const accessToken = useAppSelector((state) => state.auth.accessToken);
 
   const navigation = [
     { name: 'Dashboard', href: '/', icon: LayoutDashboard },
@@ -59,7 +59,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     '/categories': 'Danh mục',
     '/categories/new': 'Tạo danh mục',
     '/collections': 'Bộ sưu tập',
-    '/collections/create': 'Tạo bộ sưu tập',
+    '/collections/new': 'Tạo bộ sưu tập',
     '/orders': 'Đơn hàng',
     '/users': 'Người dùng',
     '/reviews': 'Đánh giá',
@@ -74,20 +74,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
   const handleLogout = async () => {
     try {
-      // Gọi API logout để revoke session trong Redis
-      if (accessToken) {
-        await fetch('http://127.0.0.1:5002/api/auth/admin/logout', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-        });
-      }
+      await authAPI.logout();
       dispatch(logout());
       message.success('Đăng xuất thành công!');
     } catch (error) {
-      // Vẫn logout local ngay cả khi API fail
+      // Still logout locally even if API fails
       dispatch(logout());
     }
   };
@@ -267,7 +258,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         <main className="flex-1 overflow-y-auto bg-gray-100">
           <div className="p-8">
             <div className="max-w-[1600px] mx-auto">
-              {children}
+              {children || <Outlet />}
             </div>
           </div>
         </main>

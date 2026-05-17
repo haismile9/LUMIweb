@@ -4,9 +4,9 @@ import { useAppSelector } from './store/hooks';
 import DashboardLayout from './layouts/DashboardLayout';
 import LoginAnt from './pages/login/LoginAnt';
 import DashboardAnt from './pages/dashboard/DashboardAnt';
-import ProductsListAnt from './pages/products/ProductsListAnt';
-import ProductCreateAnt from './pages/products/ProductCreateAnt';
-import ProductEditAnt from './pages/products/ProductEditAnt';
+import ProductsListAnt from './pages/products/ProductsList';
+import ProductCreateAnt from './pages/products/ProductCreate';
+import ProductEditAnt from './pages/products/ProductEdit';
 import CategoriesListAnt from './pages/categories/CategoriesListAnt';
 import CategoryCreateAnt from './pages/categories/CategoryCreateAnt';
 import CategoryEditAnt from './pages/categories/CategoryEditAnt';
@@ -23,13 +23,13 @@ import PageCreateAnt from './pages/cms/PageCreateAnt';
 import PageEditAnt from './pages/cms/PageEditAnt';
 import CouponsListAnt from './pages/coupons/CouponsListAnt';
 import CouponFormAnt from './pages/coupons/CouponFormAnt';
-import ShippingMethodsListAnt from './pages/shipping/ShippingMethodsListAnt';
-import ShippingMethodFormAnt from './pages/shipping/ShippingMethodFormAnt';
+import ShippingMethodsListAnt from './pages/shipping/ShippingMethodsList';
+import ShippingMethodFormAnt from './pages/shipping/ShippingMethodForm';
 import SettingsAnt from './pages/setting/SettingsAnt';
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
-  const accessToken = useAppSelector((state) => state.auth.accessToken);
-  const isAuthenticated = !!accessToken;
+  const user = useAppSelector((state) => state.auth.user);
+  const isAuthenticated = !!user;
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;

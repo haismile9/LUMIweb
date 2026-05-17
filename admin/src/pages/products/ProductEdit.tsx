@@ -37,6 +37,7 @@ interface ProductVariant {
   price: string;
   compareAtPrice?: string;
   inventoryQuantity: number;
+  selectedOptions?: any[];
 }
 
 export default function ProductEditAnt() {
@@ -55,6 +56,7 @@ export default function ProductEditAnt() {
       price: '0',
       compareAtPrice: '',
       inventoryQuantity: 0,
+      selectedOptions: [],
     },
   ]);
 
@@ -95,6 +97,7 @@ export default function ProductEditAnt() {
             price: v.price,
             compareAtPrice: v.compareAtPrice || '',
             inventoryQuantity: v.inventoryQuantity || 0,
+            selectedOptions: v.selectedOptions || [],
           }))
         );
       }
@@ -202,11 +205,13 @@ export default function ProductEditAnt() {
         seoDescription: values.seoDescription || '',
         images: allImages,
         variants: variants.map((v) => ({
+          id: v.id,
           title: v.title,
           sku: v.sku,
           price: Number(v.price),
           compareAtPrice: v.compareAtPrice ? Number(v.compareAtPrice) : undefined,
           inventoryQuantity: v.inventoryQuantity,
+          selectedOptions: v.selectedOptions || [],
         })),
       };
 
@@ -287,7 +292,7 @@ export default function ProductEditAnt() {
                     <Text strong style={{ display: 'block', marginBottom: 8 }}>
                       Ảnh hiện tại
                     </Text>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, 120px)', gap: 16 }}>
                       {existingImages.map((image) => (
                         <div key={image.id} style={{ position: 'relative' }}>
                           <Image
@@ -442,18 +447,12 @@ export default function ProductEditAnt() {
                   </Select>
                 </Form.Item>
 
-                <Form.Item name="availableForSale" valuePropName="checked" style={{ marginBottom: 16 }}>
-                  <Space>
-                    <Switch />
-                    <Text>Có thể bán</Text>
-                  </Space>
+                <Form.Item name="availableForSale" label="Có thể bán" valuePropName="checked" style={{ marginBottom: 16 }}>
+                  <Switch />
                 </Form.Item>
 
-                <Form.Item name="isFeatured" valuePropName="checked" style={{ marginBottom: 0 }}>
-                  <Space>
-                    <Switch />
-                    <Text>Sản phẩm nổi bật</Text>
-                  </Space>
+                <Form.Item name="isFeatured" label="Sản phẩm nổi bật" valuePropName="checked" style={{ marginBottom: 0 }}>
+                  <Switch />
                 </Form.Item>
               </Card>
 

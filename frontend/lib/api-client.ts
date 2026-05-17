@@ -14,47 +14,11 @@ export function getImageUrl(url: string): string {
   return `${IMAGE_BASE_URL}${url}`;
 }
 
-// Helper to get auth token from Redux Persist storage
-// Helper to get auth token from Redux Persist storage or cookies
-const getToken = async () => {
-  if (typeof window !== 'undefined') {
-    try {
-      // Try to get token from Redux Persist first
-      const persistRoot = localStorage.getItem('persist:root');
-      if (persistRoot) {
-        const parsed = JSON.parse(persistRoot);
-        if (parsed.auth) {
-          const authState = JSON.parse(parsed.auth);
-          if (authState.token) {
-            return authState.token;
-          }
-        }
-      }
-      // Fallback to direct localStorage token
-      return localStorage.getItem('token');
-    } catch (error) {
-      console.error('Error getting token from localStorage:', error);
-      return null;
-    }
-  } else {
-    // SERVER SIDE: Get token from cookies
-    try {
-      const { cookies } = await import('next/headers');
-      const cookieStore = await cookies();
-      const token = cookieStore.get('accessToken')?.value;
-      return token || null;
-    } catch (error) {
-      return null;
-    }
-  }
-};
-
 // Low-level fetch helper with base URL and auth token support
 export async function apiFetch(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<Response> {
-  const token = await getToken();
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
@@ -62,10 +26,6 @@ export async function apiFetch(
   const isFormDataBody = typeof FormData !== 'undefined' && options.body instanceof FormData;
   if (!isFormDataBody && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
-  }
-
-  if (token && !headers['Authorization']) {
-    headers['Authorization'] = `Bearer ${token}`;
   }
 
   return fetch(`${API_BASE_URL}${endpoint}`, {
@@ -82,7 +42,28 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const response = await apiFetch(endpoint, options);
 
-  const data = await response.json();
+  // If 401 and not already trying to refresh, try to refresh once
+  // Skip retry for login and refresh endpoints
+  if (response.status === 401 && !endpoint.includes('/auth/refresh') && !endpoint.includes('/login') && !endpoint.includes('/auth/google')) {
+    try {
+      const refreshResponse = await apiFetch('/auth/refresh', { method: 'POST' });
+      if (refreshResponse.ok) {
+        // Retry original request
+        const retryResponse = await apiFetch(endpoint, options);
+        if (retryResponse.ok) {
+          return retryResponse.json();
+        }
+      }
+    } catch (error) {
+      console.error('Token refresh failed:', error);
+    }
+    
+    // If refresh failed or retry failed, throw original error or handle logout
+    // Note: In Next.js, logout usually happens via middleware or client-side check
+    throw new Error('Unauthorized');
+  }
+
+  const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
     throw new Error(data.message || 'API request failed');
@@ -140,7 +121,7 @@ export const authApi = {
 
   // Get current user
   getMe: async () => {
-    return apiRequest('/auth/me');
+    return apiRequest('/users/me');
   },
 
   // Logout
@@ -194,8 +175,8 @@ export const authApi = {
 
   // Update profile
   updateProfile: async (data: { name?: string; email?: string; phone?: string }) => {
-    return apiRequest('/auth/profile', {
-      method: 'PUT',
+    return apiRequest('/users/me', {
+      method: 'PATCH',
       body: JSON.stringify(data),
     });
   },
@@ -385,12 +366,8 @@ export const reviewsApi = {
       formData.append('photos', file);
     });
 
-    const token = getToken();
     const response = await fetch(`${API_BASE_URL}/reviews/upload-photos`, {
       method: 'POST',
-      headers: {
-        'Authorization': token ? `Bearer ${token}` : '',
-      },
       body: formData,
     });
 

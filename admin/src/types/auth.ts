@@ -12,19 +12,16 @@ export interface LoginFormValues {
 
 export interface SetCredentialsPayload {
   user: AuthUser;
-  accessToken: string;
-  refreshToken: string;
-  expiresIn: number;
 }
 
 // Type riêng cho API response
 export interface LoginResponse extends SetCredentialsPayload {
   message?: string;
+  accessToken?: string; // Optional if still sent in body but not used
+  refreshToken?: string;
+  expiresIn?: number;
 }
 
 export interface AuthState {
   user: AuthUser | null;
-  accessToken: string | null;
-  refreshToken: string | null;
-  expiresIn: number | null;
 }

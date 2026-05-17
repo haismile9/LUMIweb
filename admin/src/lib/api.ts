@@ -13,82 +13,24 @@ export function getImageUrl(url: string): string {
   return `${IMAGE_BASE_URL}${url}`;
 }
 
-// Get auth token from Redux persist store
-function getAuthToken(): string | null {
-  try {
-    const persistRoot = localStorage.getItem('persist:root');
-    if (!persistRoot) return null;
-    
-    const parsed = JSON.parse(persistRoot);
-    if (!parsed.auth) return null;
-    
-    const authState = JSON.parse(parsed.auth);
-    return authState.accessToken || null;
-  } catch (error) {
-    console.error('Error getting auth token:', error);
-    return null;
-  }
-}
-
-// Get refresh token from Redux persist store
-function getRefreshToken(): string | null {
-  try {
-    const persistRoot = localStorage.getItem('persist:root');
-    if (!persistRoot) return null;
-    
-    const parsed = JSON.parse(persistRoot);
-    if (!parsed.auth) return null;
-    
-    const authState = JSON.parse(parsed.auth);
-    return authState.refreshToken || null;
-  } catch (error) {
-    console.error('Error getting refresh token:', error);
-    return null;
-  }
-}
-
-// Refresh access token using refresh token
+// Refresh access token using refresh token cookie
 async function refreshAccessToken(): Promise<boolean> {
   try {
-    const refreshToken = getRefreshToken();
-    if (!refreshToken) return false;
-
     const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
+      credentials: 'include',
     });
 
-    if (!response.ok) return false;
-
-    const data = await response.json();
-    
-    // Update access token in localStorage
-    const persistRoot = localStorage.getItem('persist:root');
-    if (persistRoot) {
-      const parsed = JSON.parse(persistRoot);
-      const authState = JSON.parse(parsed.auth);
-      authState.accessToken = data.accessToken;
-      authState.expiresIn = data.expiresIn;
-      parsed.auth = JSON.stringify(authState);
-      localStorage.setItem('persist:root', JSON.stringify(parsed));
-    }
-
-    return true;
+    return response.ok;
   } catch (error) {
     console.error('Error refreshing token:', error);
     return false;
   }
 }
 
-// Create headers with auth token
+// Create headers
 function getHeaders(includeContentType = true): HeadersInit {
   const headers: HeadersInit = {};
-  
-  const token = getAuthToken();
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
   
   if (includeContentType) {
     headers['Content-Type'] = 'application/json';
@@ -99,23 +41,6 @@ function getHeaders(includeContentType = true): HeadersInit {
 
 // Handle logout on 401
 function handleUnauthorized() {
-  // Clear persisted auth state
-  try {
-    const persistRoot = localStorage.getItem('persist:root');
-    if (persistRoot) {
-      const parsed = JSON.parse(persistRoot);
-      const authState = JSON.parse(parsed.auth);
-      authState.accessToken = null;
-      authState.refreshToken = null;
-      authState.user = null;
-      authState.expiresIn = null;
-      parsed.auth = JSON.stringify(authState);
-      localStorage.setItem('persist:root', JSON.stringify(parsed));
-    }
-  } catch (error) {
-    console.error('Error clearing auth:', error);
-  }
-  
   // Show notification
   toast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
   
@@ -128,28 +53,25 @@ export async function fetchWithAuth(
   url: string,
   options: RequestInit = {}
 ): Promise<Response> {
-  // First attempt
-  let response = await fetch(url, {
+  const fetchOptions: RequestInit = {
     ...options,
+    credentials: 'include',
     headers: {
       ...getHeaders(!options.body || !(options.body instanceof FormData)),
       ...options.headers,
     },
-  });
+  };
+
+  // First attempt
+  let response = await fetch(url, fetchOptions);
 
   // If 401, try to refresh token and retry once
-  if (response.status === 401) {
+  if (response.status === 401 && !url.includes('/auth/refresh') && !url.includes('/login')) {
     const refreshed = await refreshAccessToken();
     
     if (refreshed) {
-      // Retry with new access token
-      response = await fetch(url, {
-        ...options,
-        headers: {
-          ...getHeaders(!options.body || !(options.body instanceof FormData)),
-          ...options.headers,
-        },
-      });
+      // Retry with new cookies (browser handles them)
+      response = await fetch(url, fetchOptions);
     }
     
     // If still 401, logout
@@ -171,6 +93,7 @@ async function apiCall<T>(
   
   const response = await fetch(url, {
     ...options,
+    credentials: 'include',
     headers: {
       ...getHeaders(!options.body || !(options.body instanceof FormData)),
       ...options.headers,
@@ -178,7 +101,23 @@ async function apiCall<T>(
   });
 
   // Handle 401 Unauthorized - Token expired or invalid
-  if (response.status === 401) {
+  // Skip retry for login and refresh endpoints
+  if (response.status === 401 && !endpoint.includes('/auth/refresh') && !endpoint.includes('/login')) {
+    // Try to refresh
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      // Retry once
+      const retryResponse = await fetch(url, {
+        ...options,
+        credentials: 'include',
+        headers: {
+          ...getHeaders(!options.body || !(options.body instanceof FormData)),
+          ...options.headers,
+        },
+      });
+      if (retryResponse.ok) return retryResponse.json();
+    }
+
     handleUnauthorized();
     throw new Error('Unauthorized');
   }
@@ -194,19 +133,18 @@ async function apiCall<T>(
 // Auth API
 export const authAPI = {
   login: async (data: { email: string; password: string }) => {
-    const response = await fetch(`${API_BASE_URL}/auth/admin/login`, {
+    return apiCall<any>('/auth/admin/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-
-    const result = await response.json().catch(() => ({ message: 'Network error' }));
-
-    if (!response.ok) {
-      throw new Error(result.message || 'Login failed');
-    }
-
-    return result;
+  },
+  logout: async () => {
+    return apiCall<any>('/auth/admin/logout', {
+      method: 'POST',
+    });
+  },
+  getMe: async () => {
+    return apiCall<any>('/users/me');
   },
 };
 
@@ -491,9 +429,10 @@ export const shippingMethodsAPI = {
     code: string;
     name: string;
     description?: string;
-    basePrice: number;
+    price: number;
     freeShippingThreshold?: number;
-    estimatedDays?: string;
+    estimatedDays?: number;
+    estimatedDaysMax?: number;
     isActive?: boolean;
   }) =>
     apiCall<any>('/shipping-methods', {

@@ -11,9 +11,9 @@ import {
   Spin,
   Empty,
   Statistic,
-  Modal,
   message,
   Descriptions,
+  Popconfirm,
 } from 'antd';
 import {
   PlusOutlined,
@@ -35,9 +35,10 @@ interface ShippingMethod {
   code: string;
   name: string;
   description?: string;
-  basePrice: string;
+  price: string;
   freeShippingThreshold?: string;
-  estimatedDays?: string;
+  estimatedDays?: number;
+  estimatedDaysMax?: number;
   isActive: boolean;
   createdAt: string;
 }
@@ -49,8 +50,8 @@ export default function ShippingMethodsListAnt() {
   const fetchMethods = async () => {
     try {
       setLoading(true);
-      const response = await shippingMethodsAPI.getAll();
-      setMethods(response.data || []);
+      const data = await shippingMethodsAPI.getAll();
+      setMethods(data);
     } catch (error: any) {
       console.error('Error fetching shipping methods:', error);
       message.error(error.message || 'Không thể tải danh sách phương thức vận chuyển');
@@ -63,24 +64,15 @@ export default function ShippingMethodsListAnt() {
     fetchMethods();
   }, []);
 
-  const handleDelete = async (id: string, name: string) => {
-    Modal.confirm({
-      title: 'Xác nhận xóa',
-      content: `Bạn có chắc muốn xóa phương thức "${name}"?`,
-      okText: 'Xóa',
-      okType: 'danger',
-      cancelText: 'Hủy',
-      onOk: async () => {
-        try {
-          await shippingMethodsAPI.delete(id);
-          message.success('Đã xóa phương thức vận chuyển');
-          fetchMethods();
-        } catch (error: any) {
-          console.error('Error deleting shipping method:', error);
-          message.error(error.message || 'Không thể xóa phương thức vận chuyển');
-        }
-      },
-    });
+  const handleDelete = async (id: string) => {
+    try {
+      await shippingMethodsAPI.delete(id);
+      message.success('Đã xóa phương thức vận chuyển');
+      fetchMethods();
+    } catch (error: any) {
+      console.error('Error deleting shipping method:', error);
+      message.error(error.message || 'Không thể xóa phương thức vận chuyển');
+    }
   };
 
   const formatPrice = (amount: string | number) => {
@@ -227,10 +219,10 @@ export default function ShippingMethodsListAnt() {
                           }
                         >
                           <Text strong style={{ color: '#52c41a' }}>
-                            {formatPrice(method.basePrice)}
+                            {formatPrice(method.price)}
                           </Text>
                         </Descriptions.Item>
-                        
+
                         {method.estimatedDays && (
                           <Descriptions.Item
                             label={
@@ -240,10 +232,12 @@ export default function ShippingMethodsListAnt() {
                               </Space>
                             }
                           >
-                            {method.estimatedDays}
+                            {method.estimatedDaysMax
+                              ? `${method.estimatedDays} - ${method.estimatedDaysMax} ngày`
+                              : `${method.estimatedDays} ngày`}
                           </Descriptions.Item>
                         )}
-                        
+
                         {method.freeShippingThreshold && (
                           <Descriptions.Item
                             label={
@@ -266,11 +260,19 @@ export default function ShippingMethodsListAnt() {
                       <Link to={`/shipping/${method.id}/edit`}>
                         <Button icon={<EditOutlined />} />
                       </Link>
-                      <Button
-                        danger
-                        icon={<DeleteOutlined />}
-                        onClick={() => handleDelete(method.id, method.name)}
-                      />
+                      <Popconfirm
+                        title="Xác nhận xóa"
+                        description={`Bạn có chắc muốn xóa phương thức "${method.name}"?`}
+                        onConfirm={() => handleDelete(method.id)}
+                        okText="Xóa"
+                        cancelText="Hủy"
+                        okButtonProps={{ danger: true }}
+                      >
+                        <Button
+                          danger
+                          icon={<DeleteOutlined />}
+                        />
+                      </Popconfirm>
                     </Space>
                   </Col>
                 </Row>

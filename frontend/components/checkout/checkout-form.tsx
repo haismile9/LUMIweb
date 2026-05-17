@@ -94,12 +94,13 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
       try {
         setIsLoadingShipping(true);
         const response = await backendAPI.getShippingMethods();
-        const activeMethods = response.data.filter(m => m.isActive);
+        const methodsArray = Array.isArray(response) ? response : ((response as any).data || []);
+        const activeMethods = methodsArray.filter((m: any) => m.isActive);
         setShippingMethods(activeMethods);
         // Auto-select first method
         if (activeMethods.length > 0 && !selectedShippingMethod) {
           setSelectedShippingMethod(activeMethods[0].code);
-          setShippingFee(parseFloat(activeMethods[0].basePrice) || 0);
+          setShippingFee(Number(activeMethods[0].price) || 0);
         }
       } catch (err) {
         console.error('Error loading shipping methods:', err);
@@ -115,7 +116,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
     if (selectedShippingMethod && shippingMethods.length > 0) {
       const method = shippingMethods.find(m => m.code === selectedShippingMethod);
       if (method) {
-        setShippingFee(parseFloat(method.basePrice) || 0);
+        setShippingFee(Number(method.price) || 0);
       }
     }
   }, [selectedShippingMethod, shippingMethods]);
@@ -233,30 +234,28 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
       }
 
       // Prepare order data with shipping and coupon
-      const orderData = {
-        items: cart.items.map((item) => ({
-          productId: item.product?.id || '',
-          variantId: item.variant?.id || '',
-          quantity: item.quantity,
-        })),
-        email: formData.email,
-        phone: formData.phone,
-        shippingAddress: {
+      const orderData: Parameters<typeof backendAPI.createOrder>[0] = {
+        cartId: cart.id,
+        paymentMethod: formData.paymentMethod,
+        shippingMethodCode: selectedShippingMethod,
+        customerNote: formData.notes,
+        ...(appliedCoupon && { couponCode: appliedCoupon.code }),
+        ...(!user && { email: formData.email }),
+      };
+
+      if (selectedAddressId && !useNewAddress) {
+        orderData.shippingAddressId = selectedAddressId;
+      } else {
+        orderData.newShippingAddress = {
           firstName: formData.firstName,
           lastName: formData.lastName,
+          phone: formData.phone,
           address1: formData.address1,
           address2: formData.address2,
           city: formData.city,
           province: formData.district,
-          country: 'VN',
-        },
-        paymentMethod: formData.paymentMethod,
-        shippingMethodCode: selectedShippingMethod,
-        ...(appliedCoupon && { couponCode: appliedCoupon.code }),
-        customerNote: formData.notes,
-        cartId: cart.id,
-        ...(user && { userId: user.id }),
-      };
+        };
+      }
 
       // Create order
       const response = await backendAPI.createOrder(orderData);
@@ -712,7 +711,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                             {new Intl.NumberFormat('vi-VN', {
                               style: 'currency',
                               currency: 'VND',
-                            }).format(parseFloat(method.basePrice) || 0)}
+                            }).format(Number(method.price) || 0)}
                           </span>
                         </div>
                         {method.description && (
@@ -720,7 +719,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                         )}
                         {method.estimatedDays && (
                           <p className="text-xs text-gray-500 mt-1">
-                            ⏱ Thời gian dự kiến: {method.estimatedDays}
+                            ⏱ Thời gian dự kiến: {method.estimatedDaysMax ? `${method.estimatedDays} - ${method.estimatedDaysMax}` : method.estimatedDays} ngày
                           </p>
                         )}
                       </div>

@@ -12,14 +12,14 @@ interface User {
 
 interface AuthState {
   user: User | null;
-  token: string | null;
+  isAuthenticated: boolean;
   loading: boolean;
   error: string | null;
 }
 
 const initialState: AuthState = {
   user: null,
-  token: null,
+  isAuthenticated: false,
   loading: false,
   error: null,
 };
@@ -40,7 +40,7 @@ export const loginUser = createAsyncThunk(
         localStorage.setItem('lumi_cart_id', data.mergedCartId);
       }
 
-      return data; // { accessToken, user, ... }
+      return data; // { user, ... }
     } catch (error: any) {
       return rejectWithValue(error.message || 'Network error');
     }
@@ -71,7 +71,7 @@ export const loginWithGoogleUser = createAsyncThunk(
 
 export const fetchCurrentUser = createAsyncThunk(
   'auth/fetchCurrentUser',
-  async (_, { getState, rejectWithValue }) => {
+  async (_, { rejectWithValue }) => {
     try {
       const data: any = await authApi.getMe();
       return data?.data || data; // User object
@@ -97,14 +97,14 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    setCredentials: (state, action: PayloadAction<{ user: User; token: string }>) => {
+    setCredentials: (state, action: PayloadAction<{ user: User }>) => {
       state.user = action.payload.user;
-      state.token = action.payload.token;
+      state.isAuthenticated = true;
       state.error = null;
     },
     logout: (state) => {
       state.user = null;
-      state.token = null;
+      state.isAuthenticated = false;
       state.error = null;
     },
     clearError: (state) => {
@@ -120,13 +120,14 @@ const authSlice = createSlice({
       })
       .addCase(loginUser.fulfilled, (state, action) => {
         state.loading = false;
-        state.token = action.payload.accessToken || action.payload.token;
+        state.isAuthenticated = true;
         state.user = action.payload.user;
         state.error = null;
       })
       .addCase(loginUser.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
+        state.isAuthenticated = false;
       })
       .addCase(loginWithGoogleUser.pending, (state) => {
         state.loading = true;
@@ -134,13 +135,14 @@ const authSlice = createSlice({
       })
       .addCase(loginWithGoogleUser.fulfilled, (state, action) => {
         state.loading = false;
-        state.token = action.payload.accessToken || action.payload.token;
+        state.isAuthenticated = true;
         state.user = action.payload.user;
         state.error = null;
       })
       .addCase(loginWithGoogleUser.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
+        state.isAuthenticated = false;
       });
 
     // Fetch current user
@@ -151,13 +153,14 @@ const authSlice = createSlice({
       .addCase(fetchCurrentUser.fulfilled, (state, action) => {
         state.loading = false;
         state.user = action.payload;
+        state.isAuthenticated = true;
         state.error = null;
       })
       .addCase(fetchCurrentUser.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
         // Clear local state if fetch fails
-        state.token = null;
+        state.isAuthenticated = false;
         state.user = null;
       });
 

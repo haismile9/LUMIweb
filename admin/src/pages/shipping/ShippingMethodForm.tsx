@@ -29,9 +29,10 @@ interface ShippingMethodForm {
   code: string;
   name: string;
   description?: string;
-  basePrice: number;
+  price: number;
   freeShippingThreshold?: number;
-  estimatedDays?: string;
+  estimatedDays?: number;
+  estimatedDaysMax?: number;
   isActive: boolean;
 }
 
@@ -58,9 +59,10 @@ export default function ShippingMethodFormAnt() {
         code: data.code || '',
         name: data.name || '',
         description: data.description || '',
-        basePrice: data.basePrice ? Number(data.basePrice) : undefined,
+        price: data.price ? Number(data.price) : undefined,
         freeShippingThreshold: data.freeShippingThreshold ? Number(data.freeShippingThreshold) : undefined,
-        estimatedDays: data.estimatedDays || '',
+        estimatedDays: data.estimatedDays ? Number(data.estimatedDays) : undefined,
+        estimatedDaysMax: data.estimatedDaysMax ? Number(data.estimatedDaysMax) : undefined,
         isActive: data.isActive ?? true,
       });
     } catch (error: any) {
@@ -79,9 +81,10 @@ export default function ShippingMethodFormAnt() {
         code: values.code.toLowerCase().trim().replace(/\s+/g, '-'),
         name: values.name.trim(),
         description: values.description?.trim() || undefined,
-        basePrice: values.basePrice,
-        freeShippingThreshold: values.freeShippingThreshold || undefined,
-        estimatedDays: values.estimatedDays?.trim() || undefined,
+        price: Number(values.price),
+        freeShippingThreshold: values.freeShippingThreshold ? Number(values.freeShippingThreshold) : undefined,
+        estimatedDays: values.estimatedDays ? parseInt(String(values.estimatedDays), 10) : undefined,
+        estimatedDaysMax: values.estimatedDaysMax ? parseInt(String(values.estimatedDaysMax), 10) : undefined,
         isActive: values.isActive,
       };
 
@@ -209,7 +212,7 @@ export default function ShippingMethodFormAnt() {
             <Col xs={24} md={12}>
               <Form.Item
                 label="Phí vận chuyển (VNĐ)"
-                name="basePrice"
+                name="price"
                 rules={[
                   { required: true, message: 'Vui lòng nhập phí vận chuyển' },
                   { type: 'number', min: 0, message: 'Phí vận chuyển phải >= 0' }
@@ -243,12 +246,24 @@ export default function ShippingMethodFormAnt() {
             </Col>
           </Row>
 
-          <Form.Item
-            label="Thời gian giao dự kiến"
-            name="estimatedDays"
-          >
-            <Input placeholder="VD: 3-5 ngày làm việc" />
-          </Form.Item>
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item
+                label="Thời gian giao tối thiểu (ngày)"
+                name="estimatedDays"
+              >
+                <InputNumber placeholder="VD: 3" min={1} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item
+                label="Thời gian giao tối đa (ngày)"
+                name="estimatedDaysMax"
+              >
+                <InputNumber placeholder="VD: 5" min={1} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
         </Card>
 
         {/* Actions */}

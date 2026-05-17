@@ -15,47 +15,6 @@ function logBackendError(message: string, ...args: unknown[]) {
   console.error(message, ...args);
 }
 
-// Helper to get auth token from Redux store (in-memory, faster and more reliable)
-// Helper to get auth token from Redux store or cookies
-const getToken = async () => {
-  if (typeof window !== 'undefined') {
-    try {
-      // Try to get token from Redux Persist localStorage
-      const persistRoot = localStorage.getItem('persist:root');
-      if (persistRoot) {
-        const parsed = JSON.parse(persistRoot);
-        if (parsed.auth) {
-          const authState = JSON.parse(parsed.auth);
-          if (authState.token) {
-            return authState.token;
-          }
-        }
-      }
-      
-      // Fallback: direct localStorage token
-      const directToken = localStorage.getItem('token');
-      if (directToken) {
-        return directToken;
-      }
-      return null;
-    } catch (error) {
-      logBackendError('❌ [getToken] Error getting token from localStorage:', error);
-      return null;
-    }
-  } else {
-    // SERVER SIDE: Get token from cookies
-    try {
-      const { cookies } = await import('next/headers');
-      const cookieStore = await cookies();
-      const token = cookieStore.get('accessToken')?.value;
-      return token || null;
-    } catch (error) {
-      // This can happen in contexts where headers are not available
-      return null;
-    }
-  }
-};
-
 // Generic fetch wrapper for backend API
 async function backendFetch<T>(
   endpoint: string,
@@ -65,21 +24,12 @@ async function backendFetch<T>(
     const baseUrl = BACKEND_API_URL.endsWith('/') ? BACKEND_API_URL.slice(0, -1) : BACKEND_API_URL;
     const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
     const url = `${baseUrl}${cleanEndpoint}`;
-    const token = await getToken();
-    const requiresAuth = options?.requiresAuth ?? false;
     
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       ...(options?.headers as Record<string, string> || {}),
     };
 
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    } else if (requiresAuth) {
-      logBackendWarning('⚠️  [backendAPI] Auth required but no token found for:', endpoint);
-    }
-    // Removed warning for public endpoints to reduce noise
-    
     const response = await fetch(url, {
       ...options,
       headers,
@@ -297,37 +247,23 @@ export const backendAPI = {
 
   // Orders API
   async createOrder(orderData: {
-    items: Array<{
-      productId: string;
-      variantId: string;
-      quantity: number;
-    }>;
-    email: string;
-    phone: string;
-    shippingAddress: {
+    cartId: string;
+    shippingAddressId?: string;
+    newShippingAddress?: {
       firstName: string;
       lastName: string;
+      phone?: string;
       address1: string;
       address2?: string;
       city: string;
       province?: string;
-      country?: string;
-      zip?: string;
-    };
-    billingAddress?: {
-      firstName: string;
-      lastName: string;
-      address1: string;
-      address2?: string;
-      city: string;
-      province?: string;
-      country?: string;
       zip?: string;
     };
     paymentMethod: string;
-    shippingMethod?: string;
-    discountCode?: string;
     customerNote?: string;
+    couponCode?: string;
+    shippingMethodCode?: string;
+    email?: string;
   }) {
     return backendFetch<{ message: string; order: any }>(`/orders`, {
       method: 'POST',
@@ -341,17 +277,16 @@ export const backendAPI = {
 
   // Shipping Methods API
   async getShippingMethods() {
-    return backendFetch<{
-      data: Array<{
+    return backendFetch<Array<{
         id: string;
         code: string;
         name: string;
         description: string;
-        basePrice: string;
-        estimatedDays: string;
+        price: string;
+        estimatedDays: number;
+        estimatedDaysMax?: number;
         isActive: boolean;
-      }>;
-    }>('/shipping-methods');
+      }>>('/shipping-methods');
   },
 
   async calculateShipping(params: {

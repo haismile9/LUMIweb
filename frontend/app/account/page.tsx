@@ -18,7 +18,7 @@ interface UserStats {
 
 export default function AccountPage() {
   const router = useRouter();
-  const token = useAppSelector((state) => state.auth.token);
+  const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
   const reduxUser = useAppSelector((state) => state.auth.user);
   const [user, setUser] = useState<any>(null);
   const [stats, setStats] = useState<UserStats>({ orders: 0, addresses: 0, wishlist: 0, reviews: 0 });
@@ -26,7 +26,8 @@ export default function AccountPage() {
 
   useEffect(() => {
     const fetchUserData = async () => {
-      if (!token) {
+      // If we're not authenticated in Redux, redirect to login
+      if (!isAuthenticated) {
         router.push('/login');
         return;
       }
@@ -45,10 +46,7 @@ export default function AccountPage() {
         });
       } catch (error) {
         console.error('Error fetching user:', error);
-        // Clear all auth data
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        localStorage.removeItem('persist:root');
+        // If fetch fails (e.g. cookie expired), redirect to login
         router.push('/login');
       } finally {
         setLoading(false);
@@ -56,7 +54,7 @@ export default function AccountPage() {
     };
 
     fetchUserData();
-  }, [token, router]);
+  }, [isAuthenticated, router]);
 
   if (loading) {
     return (

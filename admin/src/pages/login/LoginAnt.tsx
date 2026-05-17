@@ -26,9 +26,6 @@ export default function LoginAnt() {
       dispatch(
         setCredentials({
           user: data.user,
-          accessToken: data.accessToken,
-          refreshToken: data.refreshToken,
-          expiresIn: data.expiresIn,
         })
       );
 
