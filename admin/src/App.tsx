@@ -1,41 +1,38 @@
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { useEffect, type ReactNode, lazy, Suspense, useState } from 'react';
-import { useAppSelector, useAppDispatch } from './store/hooks';
-import { logout, setCredentials } from './store/slices/authSlice';
-import { toast } from 'sonner';
+import { useAuthStore } from './store/useAuthStore';
 import { Spin } from 'antd';
 import { authAPI } from './lib/api';
 import DashboardLayout from './layouts/DashboardLayout';
 
-const LoginAnt = lazy(() => import('./pages/login/LoginAnt'));
-const DashboardAnt = lazy(() => import('./pages/dashboard/DashboardAnt'));
-const ProductsListAnt = lazy(() => import('./pages/products/ProductsList'));
-const ProductCreateAnt = lazy(() => import('./pages/products/ProductCreate'));
-const ProductEditAnt = lazy(() => import('./pages/products/ProductEdit'));
-const CategoriesListAnt = lazy(() => import('./pages/categories/CategoriesListAnt'));
-const CategoryCreateAnt = lazy(() => import('./pages/categories/CategoryCreateAnt'));
-const CategoryEditAnt = lazy(() => import('./pages/categories/CategoryEditAnt'));
-const CollectionsListAnt = lazy(() => import('./pages/collections/CollectionsListAnt'));
-const CollectionCreateAnt = lazy(() => import('./pages/collections/CollectionCreateAnt'));
-const CollectionEditAnt = lazy(() => import('./pages/collections/CollectionEditAnt'));
-const OrdersListAnt = lazy(() => import('./pages/orders/OrdersListAnt'));
-const OrderDetailAnt = lazy(() => import('./pages/orders/OrderDetailAnt'));
-const UsersListAnt = lazy(() => import('./pages/users/UsersListAnt'));
-const UserDetailAnt = lazy(() => import('./pages/users/UserDetailAnt'));
-const ReviewsListAnt = lazy(() => import('./pages/reviews/ReviewsListAnt'));
-const PagesListAnt = lazy(() => import('./pages/cms/PagesListAnt'));
-const PageCreateAnt = lazy(() => import('./pages/cms/PageCreateAnt'));
-const PageEditAnt = lazy(() => import('./pages/cms/PageEditAnt'));
-const CouponsListAnt = lazy(() => import('./pages/coupons/CouponsListAnt'));
-const CouponFormAnt = lazy(() => import('./pages/coupons/CouponFormAnt'));
-const ShippingMethodsListAnt = lazy(() => import('./pages/shipping/ShippingMethodsList'));
-const ShippingMethodFormAnt = lazy(() => import('./pages/shipping/ShippingMethodForm'));
-const SettingsAnt = lazy(() => import('./pages/setting/SettingsAnt'));
+const Login = lazy(() => import('./features/auth/pages/Login'));
+const Dashboard = lazy(() => import('./features/dashboard/pages/Dashboard'));
+const ProductsList = lazy(() => import('./features/products/pages/ProductsList'));
+const ProductCreate = lazy(() => import('./features/products/pages/ProductCreate'));
+const ProductEdit = lazy(() => import('./features/products/pages/ProductEdit'));
+const CategoriesList = lazy(() => import('./features/categories/pages/CategoriesList'));
+const CategoryCreate = lazy(() => import('./features/categories/pages/CategoryCreate'));
+const CategoryEdit = lazy(() => import('./features/categories/pages/CategoryEdit'));
+const CollectionsList = lazy(() => import('./features/collections/pages/CollectionsList'));
+const CollectionCreate = lazy(() => import('./features/collections/pages/CollectionCreate'));
+const CollectionEdit = lazy(() => import('./features/collections/pages/CollectionEdit'));
+const OrdersList = lazy(() => import('./features/orders/pages/OrdersList'));
+const OrderDetail = lazy(() => import('./features/orders/pages/OrderDetail'));
+const UsersList = lazy(() => import('./features/users/pages/UsersList'));
+const UserDetail = lazy(() => import('./features/users/pages/UserDetail'));
+const ReviewsList = lazy(() => import('./features/reviews/pages/ReviewsList'));
+const PagesList = lazy(() => import('./features/cms/pages/PagesList'));
+const PageCreate = lazy(() => import('./features/cms/pages/PageCreate'));
+const PageEdit = lazy(() => import('./features/cms/pages/PageEdit'));
+const CouponsList = lazy(() => import('./features/coupons/pages/CouponsList'));
+const CouponForm = lazy(() => import('./features/coupons/pages/CouponForm'));
+const ShippingMethodsList = lazy(() => import('./features/shipping/pages/ShippingMethodsList'));
+const ShippingMethodForm = lazy(() => import('./features/shipping/pages/ShippingMethodForm'));
+const Settings = lazy(() => import('./features/settings/pages/SettingsList'));
 
 // Protected route wrapper with session restoration
 function ProtectedRoute({ children }: { children?: ReactNode }) {
-  const user = useAppSelector((state) => state.auth.user);
-  const dispatch = useAppDispatch();
+  const { user, setCredentials } = useAuthStore();
   const [isChecking, setIsChecking] = useState(true);
 
   useEffect(() => {
@@ -48,7 +45,7 @@ function ProtectedRoute({ children }: { children?: ReactNode }) {
       try {
         const userData = await authAPI.getMe();
         if (userData) {
-          dispatch(setCredentials({ user: userData }));
+          setCredentials({ user: userData });
         }
       } catch (error) {
         console.error('Failed to restore session:', error);
@@ -58,7 +55,7 @@ function ProtectedRoute({ children }: { children?: ReactNode }) {
     };
 
     checkAuth();
-  }, [user, dispatch]);
+  }, [user, setCredentials]);
 
   if (isChecking) {
     return (
@@ -90,53 +87,52 @@ function App() {
         path="/login"
         element={
           <RouteLoader>
-            <LoginAnt />
+            <Login />
           </RouteLoader>
         }
       />
 
       {/* Protected Routes Wrapper */}
       <Route element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
-        <Route index element={<RouteLoader><DashboardAnt /></RouteLoader>} />
+        <Route index element={<RouteLoader><Dashboard /></RouteLoader>} />
 
         {/* Products */}
-        <Route path="products" element={<RouteLoader><ProductsListAnt /></RouteLoader>} />
-        <Route path="products/new" element={<RouteLoader><ProductCreateAnt /></RouteLoader>} />
-        <Route path="products/:id/edit" element={<RouteLoader><ProductEditAnt /></RouteLoader>} />
+        <Route path="products" element={<RouteLoader><ProductsList /></RouteLoader>} />
+        <Route path="products/new" element={<RouteLoader><ProductCreate /></RouteLoader>} />
+        <Route path="products/:id/edit" element={<RouteLoader><ProductEdit /></RouteLoader>} />
 
         {/* Categories */}
-        <Route path="categories" element={<RouteLoader><CategoriesListAnt /></RouteLoader>} />
-        <Route path="categories/new" element={<RouteLoader><CategoryCreateAnt /></RouteLoader>} />
-        <Route path="categories/:id/edit" element={<RouteLoader><CategoryEditAnt /></RouteLoader>} />
-
+        <Route path="categories" element={<RouteLoader><CategoriesList /></RouteLoader>} />
+        <Route path="categories/new" element={<RouteLoader><CategoryCreate /></RouteLoader>} />
+        <Route path="categories/:id/edit" element={<RouteLoader><CategoryEdit /></RouteLoader>} />
         {/* Collections */}
-        <Route path="collections" element={<RouteLoader><CollectionsListAnt /></RouteLoader>} />
-        <Route path="collections/new" element={<RouteLoader><CollectionCreateAnt /></RouteLoader>} />
-        <Route path="collections/:id/edit" element={<RouteLoader><CollectionEditAnt /></RouteLoader>} />
+        <Route path="collections" element={<RouteLoader><CollectionsList /></RouteLoader>} />
+        <Route path="collections/new" element={<RouteLoader><CollectionCreate /></RouteLoader>} />
+        <Route path="collections/:id/edit" element={<RouteLoader><CollectionEdit /></RouteLoader>} />
 
         {/* Orders */}
-        <Route path="orders" element={<RouteLoader><OrdersListAnt /></RouteLoader>} />
-        <Route path="orders/:id" element={<RouteLoader><OrderDetailAnt /></RouteLoader>} />
+        <Route path="orders" element={<RouteLoader><OrdersList /></RouteLoader>} />
+        <Route path="orders/:id" element={<RouteLoader><OrderDetail /></RouteLoader>} />
 
         {/* Users */}
-        <Route path="users" element={<RouteLoader><UsersListAnt /></RouteLoader>} />
-        <Route path="users/:id" element={<RouteLoader><UserDetailAnt /></RouteLoader>} />
+        <Route path="users" element={<RouteLoader><UsersList /></RouteLoader>} />
+        <Route path="users/:id" element={<RouteLoader><UserDetail /></RouteLoader>} />
 
         {/* Other Modules */}
-        <Route path="reviews" element={<RouteLoader><ReviewsListAnt /></RouteLoader>} />
-        <Route path="coupons" element={<RouteLoader><CouponsListAnt /></RouteLoader>} />
-        <Route path="coupons/new" element={<RouteLoader><CouponFormAnt /></RouteLoader>} />
-        <Route path="coupons/:id/edit" element={<RouteLoader><CouponFormAnt /></RouteLoader>} />
+        <Route path="reviews" element={<RouteLoader><ReviewsList /></RouteLoader>} />
+        <Route path="coupons" element={<RouteLoader><CouponsList /></RouteLoader>} />
+        <Route path="coupons/new" element={<RouteLoader><CouponForm /></RouteLoader>} />
+        <Route path="coupons/:id/edit" element={<RouteLoader><CouponForm /></RouteLoader>} />
 
-        <Route path="shipping" element={<RouteLoader><ShippingMethodsListAnt /></RouteLoader>} />
-        <Route path="shipping/new" element={<RouteLoader><ShippingMethodFormAnt /></RouteLoader>} />
-        <Route path="shipping/:id/edit" element={<RouteLoader><ShippingMethodFormAnt /></RouteLoader>} />
+        <Route path="shipping" element={<RouteLoader><ShippingMethodsList /></RouteLoader>} />
+        <Route path="shipping/new" element={<RouteLoader><ShippingMethodForm /></RouteLoader>} />
+        <Route path="shipping/:id/edit" element={<RouteLoader><ShippingMethodForm /></RouteLoader>} />
 
-        <Route path="cms" element={<RouteLoader><PagesListAnt /></RouteLoader>} />
-        <Route path="cms/new" element={<RouteLoader><PageCreateAnt /></RouteLoader>} />
-        <Route path="cms/:id/edit" element={<RouteLoader><PageEditAnt /></RouteLoader>} />
+        <Route path="cms" element={<RouteLoader><PagesList /></RouteLoader>} />
+        <Route path="cms/new" element={<RouteLoader><PageCreate /></RouteLoader>} />
+        <Route path="cms/:id/edit" element={<RouteLoader><PageEdit /></RouteLoader>} />
 
-        <Route path="settings" element={<RouteLoader><SettingsAnt /></RouteLoader>} />
+        <Route path="settings" element={<RouteLoader><Settings /></RouteLoader>} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

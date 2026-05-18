@@ -1,7 +1,6 @@
 import { ReactNode, useMemo } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { logout } from '../store/slices/authSlice';
+import { useAuthStore } from '../store/useAuthStore';
 import { 
   LayoutDashboard, 
   Package, 
@@ -34,8 +33,7 @@ interface DashboardLayoutProps {
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const user = useAppSelector((state) => state.auth.user);
+  const { user, logout } = useAuthStore();
 
   const navigation = [
     { name: 'Dashboard', href: '/', icon: LayoutDashboard },
@@ -75,11 +73,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const handleLogout = async () => {
     try {
       await authAPI.logout();
-      dispatch(logout());
+      logout();
       message.success('Đăng xuất thành công!');
     } catch (error) {
       // Still logout locally even if API fails
-      dispatch(logout());
+      logout();
     }
   };
 
