@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
+import { GoogleLogin, GoogleOAuthProvider, type CredentialResponse } from '@react-oauth/google';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -147,14 +147,16 @@ export default function LoginPage() {
                   <span className="h-px flex-1 bg-gray-200" />
                 </div>
                 {googleClientId ? (
-                  <div className="w-full flex justify-center">
-                    <GoogleLogin
-                      onSuccess={handleGoogleSuccess}
-                      onError={handleGoogleError}
-                      useOneTap
-                      text="signin_with"
-                    />
-                  </div>
+                  <GoogleOAuthProvider clientId={googleClientId}>
+                    <div className="w-full flex justify-center">
+                      <GoogleLogin
+                        onSuccess={handleGoogleSuccess}
+                        onError={handleGoogleError}
+                        useOneTap
+                        text="signin_with"
+                      />
+                    </div>
+                  </GoogleOAuthProvider>
                 ) : (
                   <p className="text-xs text-amber-700 text-center">
                     Thiếu NEXT_PUBLIC_GOOGLE_CLIENT_ID, chưa thể dùng đăng nhập Google.
