@@ -60,6 +60,52 @@ export class CollectionsService {
     return this.formatCollection(collection, productCount);
   }
 
+  async getCollectionById(id: string) {
+    const collection = await this.prisma.collection.findUnique({
+      where: { id },
+      include: {
+        products: {
+          orderBy: { position: 'asc' },
+          include: {
+            product: {
+              select: { id: true, title: true, handle: true, status: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!collection) {
+      throw new NotFoundException(`Collection with ID '${id}' not found`);
+    }
+
+    return collection;
+  }
+
+  async addProducts(id: string, productIds: string[]) {
+    await this.getCollectionById(id);
+
+    const data = await this.prisma.$transaction(
+      productIds.map((productId, index) =>
+        this.prisma.collectionProduct.upsert({
+          where: { collectionId_productId: { collectionId: id, productId } },
+          create: { collectionId: id, productId, position: index },
+          update: {},
+        }),
+      ),
+    );
+
+    return { data };
+  }
+
+  async removeProducts(id: string, productIds: string[]) {
+    await this.prisma.collectionProduct.deleteMany({
+      where: { collectionId: id, productId: { in: productIds } },
+    });
+
+    return { success: true };
+  }
+
   /**
    * Lấy danh sách sản phẩm thuộc một bộ sưu tập
    */
@@ -77,34 +123,50 @@ export class CollectionsService {
 
     const sortStrategy = this.getSortStrategy(sort);
 
+    const where = {
+      collectionId: collection.id,
+      product: {
+        status: 'ACTIVE' as const,
+        availableForSale: true,
+      },
+    };
+
+    const include = {
+      product: {
+        include: {
+          images: { take: 1, orderBy: { position: 'asc' as const } },
+          variants: { take: 10, orderBy: { position: 'asc' as const } },
+          options: {
+            orderBy: { position: 'asc' as const },
+            include: { values: { orderBy: { position: 'asc' as const } } },
+          },
+          category: { select: { id: true, name: true, slug: true } },
+        },
+      },
+    };
+
+    const isPriceSort = sort === CollectionSortType.PRICE_ASC || sort === CollectionSortType.PRICE_DESC;
+
     const [collectionProducts, total] = await Promise.all([
       this.prisma.collectionProduct.findMany({
-        where: { collectionId: collection.id },
-        skip,
-        take: limit,
-        orderBy: sortStrategy,
-        include: {
-          product: {
-            include: {
-              images: { take: 1, orderBy: { position: 'asc' } },
-              variants: { take: 10, orderBy: { position: 'asc' } },
-              options: {
-                orderBy: { position: 'asc' },
-                include: { values: { orderBy: { position: 'asc' } } },
-              },
-              category: { select: { id: true, name: true, slug: true } },
-            },
-          },
-        },
+        where,
+        ...(isPriceSort ? {} : { skip, take: limit, orderBy: sortStrategy }),
+        include,
       }),
-      this.prisma.collectionProduct.count({
-        where: { collectionId: collection.id },
-      }),
+      this.prisma.collectionProduct.count({ where }),
     ]);
 
-    const products = collectionProducts
-      .filter(cp => cp.product?.status === 'ACTIVE' && cp.product?.availableForSale)
-      .map(cp => this.formatProduct(cp.product));
+    const sortedCollectionProducts = isPriceSort
+      ? collectionProducts
+          .sort((a, b) => {
+            const priceA = this.getMinVariantPrice(a.product);
+            const priceB = this.getMinVariantPrice(b.product);
+            return sort === CollectionSortType.PRICE_ASC ? priceA - priceB : priceB - priceA;
+          })
+          .slice(skip, skip + limit)
+      : collectionProducts;
+
+    const products = sortedCollectionProducts.map(cp => this.formatProduct(cp.product));
 
     return {
       collection: {
@@ -174,12 +236,17 @@ export class CollectionsService {
   private getSortStrategy(sort: CollectionSortType) {
     const strategies: Record<CollectionSortType, any> = {
       [CollectionSortType.COLLECTION_DEFAULT]: { position: 'asc' },
-      [CollectionSortType.PRICE_ASC]:          { product: { variants: { _count: 'asc' } } },
-      [CollectionSortType.PRICE_DESC]:         { product: { variants: { _count: 'desc' } } },
+      [CollectionSortType.PRICE_ASC]:          { position: 'asc' },
+      [CollectionSortType.PRICE_DESC]:         { position: 'asc' },
       [CollectionSortType.TITLE_ASC]:          { product: { title: 'asc' } },
       [CollectionSortType.CREATED]:            { addedAt: 'desc' },
     };
     return strategies[sort];
+  }
+
+  private getMinVariantPrice(product: any) {
+    const prices = product.variants.map((v: any) => Number(v.price));
+    return prices.length ? Math.min(...prices) : Number.POSITIVE_INFINITY;
   }
 
   /**

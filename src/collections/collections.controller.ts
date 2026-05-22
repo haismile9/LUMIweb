@@ -23,13 +23,22 @@ export class CollectionsController {
     return this.collectionsService.getAllCollections(query);
   }
 
-  /**
-   * GET /collections/:handle
-   * Lấy chi tiết một bộ sưu tập
-   */
-  @Get(':handle')
-  async getCollectionByHandle(@Param('handle') handle: string) {
-    return this.collectionsService.getCollectionByHandle(handle);
+  @Get('id/:id')
+  @Roles('ADMIN', 'STAFF')
+  async getCollectionById(@Param('id') id: string) {
+    return this.collectionsService.getCollectionById(id);
+  }
+
+  @Post(':id/products')
+  @Roles('ADMIN', 'STAFF')
+  async addProducts(@Param('id') id: string, @Body() body: { productIds: string[] }) {
+    return this.collectionsService.addProducts(id, body.productIds || []);
+  }
+
+  @Delete(':id/products')
+  @Roles('ADMIN', 'STAFF')
+  async removeProducts(@Param('id') id: string, @Body() body: { productIds: string[] }) {
+    return this.collectionsService.removeProducts(id, body.productIds || []);
   }
 
   @Get(':handle/products')
@@ -38,6 +47,15 @@ export class CollectionsController {
     @Query() query: CollectionProductsQueryDto,
   ) {
     return this.collectionsService.getCollectionProducts(handle, query);
+  }
+
+  /**
+   * GET /collections/:handle
+   * Lấy chi tiết một bộ sưu tập
+   */
+  @Get(':handle')
+  async getCollectionByHandle(@Param('handle') handle: string) {
+    return this.collectionsService.getCollectionByHandle(handle);
   }
 
   /**

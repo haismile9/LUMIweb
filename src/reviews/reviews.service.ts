@@ -4,6 +4,7 @@ import { CreateReviewDto } from './dto/create-review.dto';
 import { ModerateReviewDto } from './dto/update-review.dto';
 import { ReviewQueryDto } from './dto/review-query.dto';
 import { ReviewStatus } from '@prisma/client';
+import crypto from 'crypto';
 
 @Injectable()
 export class ReviewsService {
@@ -99,6 +100,53 @@ export class ReviewsService {
     };
   }
 
+  async findMine(userId: string, query: { page?: number; limit?: number }) {
+    const page = query.page || 1;
+    const limit = query.limit || 10;
+    const skip = (page - 1) * limit;
+
+    const where = { userId };
+    const [reviews, total] = await Promise.all([
+      this.prisma.review.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          product: {
+            select: {
+              id: true,
+              title: true,
+              handle: true,
+              images: { take: 1, orderBy: { position: 'asc' } },
+            },
+          },
+        },
+      }),
+      this.prisma.review.count({ where }),
+    ]);
+
+    return {
+      data: reviews,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async checkStatus(userId: string, productIds: string[]) {
+    const reviews = await this.prisma.review.findMany({
+      where: { userId, productId: { in: productIds } },
+      select: { productId: true, id: true, status: true },
+    });
+
+    const reviewedProductIds = reviews.map((review) => review.productId);
+    return { data: reviews, reviewedProductIds };
+  }
+
   /**
    * Danh sách đánh giá cho Admin
    */
@@ -160,15 +208,58 @@ export class ReviewsService {
   /**
    * Khách hàng vote hữu ích
    */
-  async vote(id: string, isHelpful: boolean) {
+  async vote(id: string, isHelpful: boolean, userId?: string, ipAddress?: string, userAgent?: string | string[]) {
     const review = await this.prisma.review.findUnique({ where: { id } });
     if (!review) throw new NotFoundException('Đánh giá không tồn tại');
 
-    return this.prisma.review.update({
-      where: { id },
-      data: isHelpful 
-        ? { helpful: { increment: 1 } }
-        : { unhelpful: { increment: 1 } }
+    const rawUserAgent = Array.isArray(userAgent) ? userAgent.join(' ') : (userAgent || 'unknown');
+    const voterKey = userId
+      ? `user:${userId}`
+      : `guest:${crypto.createHash('sha256').update(`${ipAddress || 'unknown'}:${rawUserAgent}`).digest('hex')}`;
+
+    return this.prisma.$transaction(async (tx) => {
+      const existingVote = await tx.reviewVote.findUnique({
+        where: {
+          reviewId_voterKey: {
+            reviewId: id,
+            voterKey,
+          },
+        },
+      });
+
+      if (!existingVote) {
+        await tx.reviewVote.create({
+          data: {
+            reviewId: id,
+            userId,
+            voterKey,
+            isHelpful,
+          },
+        });
+
+        return tx.review.update({
+          where: { id },
+          data: isHelpful
+            ? { helpful: { increment: 1 } }
+            : { unhelpful: { increment: 1 } },
+        });
+      }
+
+      if (existingVote.isHelpful === isHelpful) {
+        return review;
+      }
+
+      await tx.reviewVote.update({
+        where: { id: existingVote.id },
+        data: { isHelpful, userId: userId || existingVote.userId },
+      });
+
+      return tx.review.update({
+        where: { id },
+        data: isHelpful
+          ? { helpful: { increment: 1 }, unhelpful: { decrement: 1 } }
+          : { helpful: { decrement: 1 }, unhelpful: { increment: 1 } },
+      });
     });
   }
 

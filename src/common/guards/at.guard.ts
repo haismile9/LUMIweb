@@ -25,6 +25,15 @@ export class AtGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const token = this.extractTokenFromRequest(request);
 
+    const isDevelopment = process.env.NODE_ENV !== 'production';
+
+    if (isDevelopment) {
+      console.log(`[AtGuard] Route: ${request.method} ${request.url}, isPublic: ${isPublic}, token found: ${!!token}`);
+      if (!token) {
+        console.log('[AtGuard] Cookies received:', JSON.stringify(request.cookies));
+      }
+    }
+
     // Nếu không có token VÀ là route Public -> Cho qua luôn
     if (!token && isPublic) return true;
 
@@ -59,6 +68,6 @@ export class AtGuard implements CanActivate {
     if (type === 'Bearer') return token;
 
     // 2. Check Cookie
-    return request.cookies?.['access_token'];
+    return request.cookies?.['lumi_at'];
   }
 }

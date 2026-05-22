@@ -1,5 +1,5 @@
 import {
-  Controller, Post, Body,
+  Controller, Post, Body, Get, Delete, Param, Put,
   Req, Res, HttpCode, HttpStatus,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -12,7 +12,9 @@ import { VerifyEmailDto, ResendVerifyEmailDto } from './dto/verify-email.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { GoogleAuthDto } from './dto/google-auth.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { Public } from '../common/decorators/public.decorator';
+import { GetCurrentUser } from '../common/decorators/get-user.decorator';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -67,7 +69,7 @@ export class AuthController {
     const ip = req.ip ?? 'unknown';
     const sessionCartId = dto.sessionCartId || req.cookies['session_cart_id'];
 
-    const { accessToken, refreshToken, rtExpiresAt, user } =
+    const { accessToken, refreshToken, rtExpiresAt, user, mergedCartId } =
       await this.authService.login(dto, userAgent, ip, sessionCartId);
 
     // Xóa cookie session_cart_id sau khi đã merge thành công (service đảm nhận việc merge)
@@ -80,7 +82,8 @@ export class AuthController {
     return { 
       success: true, 
       message: 'Đăng nhập thành công', 
-      user 
+      user,
+      mergedCartId: mergedCartId || null,
     };
   }
 
@@ -97,7 +100,7 @@ export class AuthController {
     const ip = req.ip ?? 'unknown';
     const sessionCartId = dto.sessionCartId || req.cookies['session_cart_id'];
 
-    const { accessToken, refreshToken, rtExpiresAt, user } =
+    const { accessToken, refreshToken, rtExpiresAt, user, mergedCartId } =
       await this.authService.googleAuth(dto, userAgent, ip, sessionCartId);
 
     if (sessionCartId) {
@@ -109,7 +112,8 @@ export class AuthController {
     return { 
       success: true, 
       message: 'Đăng nhập Google thành công', 
-      user 
+      user,
+      mergedCartId: mergedCartId || null,
     };
   }
 
@@ -121,7 +125,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const refreshToken = req.cookies['refresh_token'];
+    const refreshToken = req.cookies['lumi_rt'];
     if (!refreshToken) throw new UnauthorizedException('Refresh token missing');
 
     const userAgent = req.headers['user-agent'] ?? 'unknown';
@@ -142,13 +146,47 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const refreshToken = req.cookies['refresh_token'];
+    const refreshToken = req.cookies['lumi_rt'];
     if (refreshToken) await this.authService.logout(refreshToken);
 
-    res.clearCookie('access_token', { path: '/' });
-    res.clearCookie('refresh_token', { path: '/auth/refresh' });
+    res.clearCookie('lumi_at', { path: '/' });
+    res.clearCookie('lumi_rt', { path: '/auth/refresh' });
+    // Also clear guest session cart cookie on logout to avoid showing stale guest cart
+    res.clearCookie('session_cart_id', { path: '/' });
 
     return { success: true, message: 'Đăng xuất thành công' };
+  }
+
+  @Post('admin/logout')
+  @HttpCode(HttpStatus.OK)
+  async adminLogout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.logout(req, res);
+  }
+
+  @Get('sessions')
+  async getSessions(@GetCurrentUser('id') userId: string) {
+    return this.authService.getSessions(userId);
+  }
+
+  @Delete('sessions/:id')
+  async revokeSession(
+    @GetCurrentUser('id') userId: string,
+    @Param('id') id: string,
+  ) {
+    return this.authService.revokeSession(userId, id);
+  }
+
+  @Put('change-password')
+  @HttpCode(HttpStatus.OK)
+  async changePassword(
+    @GetCurrentUser('id') userId: string,
+    @Body() dto: ChangePasswordDto,
+    @Req() req: Request,
+  ) {
+    return this.authService.changePassword(userId, dto, req.cookies['lumi_rt']);
   }
 
   @Public()
@@ -192,18 +230,18 @@ export class AuthController {
   ) {
     const isProduction = process.env.NODE_ENV === 'production';
 
-    res.cookie('access_token', accessToken, {
+    res.cookie('lumi_at', accessToken, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: 'strict',
+      sameSite: isProduction ? 'strict' : 'lax',
       path: '/',
       maxAge: 15 * 60 * 1000, // 15 minutes
     });
 
-    res.cookie('refresh_token', refreshToken, {
+    res.cookie('lumi_rt', refreshToken, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: 'strict',
+      sameSite: isProduction ? 'strict' : 'lax',
       path: '/auth/refresh',
       maxAge: rtExpiresAt.getTime() - Date.now(),
     });

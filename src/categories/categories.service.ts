@@ -87,6 +87,35 @@ export class CategoriesService {
     };
   }
 
+  async findById(id: string) {
+    const category = await this.prisma.category.findUnique({
+      where: { id },
+      include: {
+        parent: { select: { id: true, name: true, slug: true } },
+        children: { orderBy: { position: 'asc' } },
+        _count: { select: { products: true } },
+      },
+    });
+
+    if (!category) {
+      throw new NotFoundException('Danh má»¥c khÃ´ng tá»“n táº¡i');
+    }
+
+    return category;
+  }
+
+  async reorder(categories: Array<{ id: string; position: number }>) {
+    const updates = categories.map((category) =>
+      this.prisma.category.update({
+        where: { id: category.id },
+        data: { position: category.position },
+      }),
+    );
+
+    const data = await this.prisma.$transaction(updates);
+    return { data };
+  }
+
   /**
    * Tạo danh mục mới
    */

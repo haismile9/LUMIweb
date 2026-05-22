@@ -1,4 +1,4 @@
-import { IsString, IsEnum, IsOptional } from 'class-validator';
+import { IsString, IsEnum, IsOptional, Matches, MaxLength } from 'class-validator';
 import { PageStatus } from '@prisma/client';
 
 export class CreatePageDto {
@@ -6,6 +6,8 @@ export class CreatePageDto {
   title: string;
 
   @IsString()
+  @Matches(/^[a-z0-9-]+$/)
+  @MaxLength(120)
   handle: string;
 
   @IsString()

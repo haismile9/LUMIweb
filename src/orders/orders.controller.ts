@@ -6,8 +6,9 @@ import {
   Patch, 
   Param, 
   Query, 
-  UseGuards 
+  Req
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order.dto';
@@ -30,8 +31,9 @@ export class OrdersController {
     @Body() createOrderDto: CreateOrderDto,
     @GetCurrentUser('id') userId?: string,
     @GetCurrentUser('email') email?: string,
+    @Req() req?: Request,
   ) {
-    return this.ordersService.create(createOrderDto, userId, email);
+    return this.ordersService.create(createOrderDto, userId, email, req?.cookies?.['session_cart_id']);
   }
 
   /**
@@ -64,6 +66,19 @@ export class OrdersController {
   }
 
   /**
+   * Theo dõi đơn hàng theo mã số (Public)
+   */
+  @Public()
+  @Get('number/:orderNumber')
+  trackOrderByNumber(
+    @Param('orderNumber') orderNumber: string,
+    @Query('email') email: string,
+    @GetCurrentUser('id') userId?: string,
+  ) {
+    return this.ordersService.trackOrder(orderNumber, email, userId);
+  }
+
+  /**
    * Chi tiết đơn hàng
    */
   @Get(':id')
@@ -87,5 +102,32 @@ export class OrdersController {
     @Body() updateOrderStatusDto: UpdateOrderStatusDto
   ) {
     return this.ordersService.updateStatus(id, updateOrderStatusDto);
+  }
+
+  @Post(':id/cancel')
+  cancel(
+    @Param('id') id: string,
+    @Body('reason') reason: string,
+    @GetCurrentUser('id') userId: string,
+  ) {
+    return this.ordersService.cancel(id, userId, reason);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.STAFF)
+  @Patch(':id/payment-status')
+  updatePaymentStatus(
+    @Param('id') id: string,
+    @Body() body: { paymentStatus: any; transactionId?: string },
+  ) {
+    return this.ordersService.updatePaymentStatus(id, body.paymentStatus, body.transactionId);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.STAFF)
+  @Patch(':id/tracking')
+  updateTracking(
+    @Param('id') id: string,
+    @Body() body: { trackingNumber?: string; trackingUrl?: string; trackingCompany?: string },
+  ) {
+    return this.ordersService.updateTracking(id, body);
   }
 }

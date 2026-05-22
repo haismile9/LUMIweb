@@ -13,6 +13,7 @@ import { ShippingMethodsService } from './shipping-methods.service';
 import { CreateShippingMethodDto } from './dto/create-shipping-method.dto';
 import { UpdateShippingMethodDto } from './dto/update-shipping-method.dto';
 import { CalculateShippingDto } from './dto/calculate-shipping.dto';
+import { ShippingMethodQueryDto } from './dto/shipping-method-query.dto';
 import { Roles } from '../common/decorators/roles.decorator';
 import { UserRole } from '@prisma/client';
 import { Public } from '../common/decorators/public.decorator';
@@ -44,9 +45,8 @@ export class ShippingMethodsController {
    */
   @Public() // Allow checkout page to fetch active shipping methods
   @Get()
-  findAll(@Query('isActive') isActive?: string) {
-    const isActiveBool = isActive === 'true' ? true : isActive === 'false' ? false : undefined;
-    return this.shippingMethodsService.findAll(isActiveBool);
+  findAll(@Query() query: ShippingMethodQueryDto) {
+    return this.shippingMethodsService.findAll(query.isActive);
   }
 
   /**

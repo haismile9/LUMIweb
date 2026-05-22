@@ -4,6 +4,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { MailService } from '../mail/mail.service';
 import { getRedisConnectionToken } from '@nestjs-modules/ioredis';
+import { ConfigService } from '@nestjs/config';
+import { CartService } from '../cart/cart.service';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -37,6 +39,18 @@ describe('AuthService', () => {
           provide: MailService,
           useValue: {
             sendEmail: jest.fn(),
+          },
+        },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn(),
+          },
+        },
+        {
+          provide: CartService,
+          useValue: {
+            mergeCarts: jest.fn(),
           },
         },
         {

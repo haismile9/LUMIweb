@@ -37,6 +37,11 @@ export class CartController {
       this.setSessionCookie(res, sessionId);
     }
 
+    // Nếu là guest có sessionId nhưng chưa có cookie hoặc cookie khác giá trị
+    if (!userId && sessionId && req.cookies['session_cart_id'] !== sessionId) {
+      this.setSessionCookie(res, sessionId);
+    }
+
     return this.cartService.getOrCreateCart(userId, sessionId, query.cartId);
   }
 
@@ -49,8 +54,10 @@ export class CartController {
     @Param('cartId') cartId: string,
     @Body() dto: AddToCartDto,
     @GetCurrentUser('id') userId: string,
+    @Req() req: Request,
   ) {
-    return this.cartService.addCartItem(cartId, dto, userId);
+    const sessionId = req.cookies['session_cart_id'];
+    return this.cartService.addCartItem(cartId, dto, userId, sessionId);
   }
 
   /**
@@ -63,8 +70,10 @@ export class CartController {
     @Param('itemId') itemId: string,
     @Body() dto: UpdateCartItemDto,
     @GetCurrentUser('id') userId: string,
+    @Req() req: Request,
   ) {
-    return this.cartService.updateCartItem(cartId, itemId, dto, userId);
+    const sessionId = req.cookies['session_cart_id'];
+    return this.cartService.updateCartItem(cartId, itemId, dto, userId, sessionId);
   }
 
   /**
@@ -76,8 +85,24 @@ export class CartController {
     @Param('cartId') cartId: string,
     @Param('itemId') itemId: string,
     @GetCurrentUser('id') userId: string,
+    @Req() req: Request,
   ) {
-    return this.cartService.removeCartItem(cartId, itemId, userId);
+    const sessionId = req.cookies['session_cart_id'];
+    return this.cartService.removeCartItem(cartId, itemId, userId, sessionId);
+  }
+
+  /**
+   * Xóa toàn bộ giỏ hàng
+   */
+  @Delete(':cartId')
+  @ApiOperation({ summary: 'Xóa toàn bộ sản phẩm trong giỏ hàng' })
+  async clearCart(
+    @Param('cartId') cartId: string,
+    @GetCurrentUser('id') userId: string,
+    @Req() req: Request,
+  ) {
+    const sessionId = req.cookies['session_cart_id'];
+    return this.cartService.clearCart(cartId, userId, sessionId);
   }
 
   /**

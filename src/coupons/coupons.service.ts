@@ -97,7 +97,7 @@ export class CouponsService {
    * Validate a coupon and calculate discount if cartId is provided
    */
   async validate(dto: ValidateCouponDto, userId?: string, email?: string) {
-    const { code, cartId } = dto;
+    const { code, cartId, cartItems } = dto;
     const couponCode = code.toUpperCase();
 
     const coupon = await this.prisma.coupon.findUnique({
@@ -144,11 +144,31 @@ export class CouponsService {
       }
     }
 
-    // Check cart conditions if cartId is provided
+    // Check cart conditions if cartId/cartItems is provided
     let discountAmount = 0;
-    let subtotal = 0;
+    let subtotal = dto.subtotal || 0;
 
-    if (cartId) {
+    if (cartItems && cartItems.length > 0) {
+      subtotal = 0;
+      for (const item of cartItems) {
+        let isEligible = true;
+
+        if (coupon.applicableProducts?.length > 0) {
+          isEligible = coupon.applicableProducts.includes(item.productId);
+        }
+
+        if (isEligible && coupon.applicableCategories?.length > 0) {
+          if (!item.categoryId || !coupon.applicableCategories.includes(item.categoryId)) {
+            isEligible = false;
+          }
+        }
+
+        if (isEligible) {
+          subtotal += Number(item.price) * item.quantity;
+        }
+      }
+    } else if (cartId) {
+      subtotal = 0; // Reset to calculate from cart items if cartId is present
       const cart = await this.prisma.cart.findUnique({
         where: { id: cartId },
         include: { items: { include: { product: true } } }
@@ -176,30 +196,32 @@ export class CouponsService {
           subtotal += Number(item.price) * item.quantity;
         }
       }
+    }
 
-      if (subtotal === 0) {
-        throw new BadRequestException('Mã giảm giá không áp dụng cho các sản phẩm trong giỏ');
-      }
+    if (subtotal === 0) {
+      throw new BadRequestException(cartId 
+        ? 'Mã giảm giá không áp dụng cho các sản phẩm trong giỏ' 
+        : 'Giá trị đơn hàng không hợp lệ');
+    }
 
-      if (coupon.minOrderAmount && subtotal < Number(coupon.minOrderAmount)) {
-        throw new BadRequestException(`Đơn hàng cần đạt tối thiểu ${coupon.minOrderAmount}đ để áp dụng mã`);
-      }
+    if (coupon.minOrderAmount && subtotal < Number(coupon.minOrderAmount)) {
+      throw new BadRequestException(`Đơn hàng cần đạt tối thiểu ${Number(coupon.minOrderAmount).toLocaleString('vi-VN')}đ để áp dụng mã`);
+    }
 
-      // Calculate discount
-      if (coupon.type === CouponType.PERCENTAGE) {
-        discountAmount = subtotal * (Number(coupon.value) / 100);
-        if (coupon.maxDiscountAmount && discountAmount > Number(coupon.maxDiscountAmount)) {
-          discountAmount = Number(coupon.maxDiscountAmount);
-        }
-      } else if (coupon.type === CouponType.FIXED_AMOUNT) {
-        discountAmount = Number(coupon.value);
-        if (discountAmount > subtotal) {
-          discountAmount = subtotal; // Can't discount more than the subtotal
-        }
-      } else if (coupon.type === CouponType.FREE_SHIPPING) {
-        // Handled at checkout level, returning flag
-        discountAmount = 0; 
+    // Calculate discount
+    if (coupon.type === CouponType.PERCENTAGE) {
+      discountAmount = subtotal * (Number(coupon.value) / 100);
+      if (coupon.maxDiscountAmount && discountAmount > Number(coupon.maxDiscountAmount)) {
+        discountAmount = Number(coupon.maxDiscountAmount);
       }
+    } else if (coupon.type === CouponType.FIXED_AMOUNT) {
+      discountAmount = Number(coupon.value);
+      if (discountAmount > subtotal) {
+        discountAmount = subtotal; // Can't discount more than the subtotal
+      }
+    } else if (coupon.type === CouponType.FREE_SHIPPING) {
+      // Handled at checkout level, returning flag
+      discountAmount = 0; 
     }
 
     return {

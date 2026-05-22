@@ -1,10 +1,12 @@
-import { IsString, IsNumber, IsOptional, IsBoolean, Min, IsInt } from 'class-validator';
+import { IsString, IsNumber, IsOptional, IsBoolean, Min, IsInt, Matches, MaxLength } from 'class-validator';
 
 export class CreateShippingMethodDto {
   @IsString()
   name: string;
 
   @IsString()
+  @Matches(/^[a-z0-9_-]+$/)
+  @MaxLength(50)
   code: string;
 
   @IsNumber()

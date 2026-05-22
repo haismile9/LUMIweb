@@ -626,12 +626,30 @@ model Review {
   
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes     ReviewVote[]
   
   @@index([productId])
   @@index([userId])
   @@index([rating])
   @@index([status])
   @@map("reviews")
+}
+
+model ReviewVote {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  reviewId  String   @db.Uuid
+  userId    String?  @db.Uuid
+  voterKey  String
+  isHelpful Boolean
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewId, voterKey])
+  @@index([reviewId])
+  @@index([userId])
+  @@map("review_votes")
 }
 
 enum ReviewStatus {

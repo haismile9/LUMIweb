@@ -58,6 +58,13 @@ export class ProductsController {
   /**
    * Lấy chi tiết sản phẩm theo Handle
    */
+  @Get('admin/id/:id')
+  @Roles('ADMIN', 'STAFF')
+  @ApiOperation({ summary: 'Láº¥y chi tiáº¿t sáº£n pháº©m theo ID cho admin' })
+  async getAdminProductById(@Param('id') id: string) {
+    return this.productsService.findOne(id);
+  }
+
   @Public()
   @Get(':handle')
   @ApiOperation({ summary: 'Lấy chi tiết sản phẩm theo slug (handle)' })

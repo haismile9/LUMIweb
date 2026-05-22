@@ -102,6 +102,14 @@ export class PagesService {
     });
   }
 
+  async publish(id: string) {
+    return this.update(id, { status: PageStatus.PUBLISHED } as UpdatePageDto);
+  }
+
+  async unpublish(id: string) {
+    return this.update(id, { status: PageStatus.DRAFT } as UpdatePageDto);
+  }
+
   async remove(id: string) {
     const page = await this.prisma.page.findUnique({ where: { id } });
     if (!page) throw new NotFoundException('Trang không tồn tại');

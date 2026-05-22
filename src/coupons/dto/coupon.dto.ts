@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsBoolean, IsInt, Min } from 'class-validator';
+import { IsOptional, IsString, IsBoolean, IsInt, Min, IsNumber, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CouponQueryDto {
@@ -31,4 +31,33 @@ export class ValidateCouponDto {
   @IsOptional()
   @IsString()
   cartId?: string; // Optional: To check against specific cart items
+
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => CouponCartItemDto)
+  cartItems?: CouponCartItemDto[];
+
+  @IsOptional()
+  @Min(0)
+  @Type(() => Number)
+  subtotal?: number; // Optional: To calculate discount based on provided total
+}
+
+export class CouponCartItemDto {
+  @IsString()
+  productId: string;
+
+  @IsOptional()
+  @IsString()
+  categoryId?: string;
+
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  price: number;
+
+  @IsInt()
+  @Min(1)
+  @Type(() => Number)
+  quantity: number;
 }

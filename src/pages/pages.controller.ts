@@ -33,7 +33,7 @@ export class PagesController {
   /**
    * Danh sách trang tĩnh (Admin)
    */
-  @Roles(UserRole.ADMIN, UserRole.STAFF)
+  @Public()
   @Get()
   findAll(@Query() query: PageQueryDto) {
     return this.pagesService.findAll(query);
@@ -71,6 +71,18 @@ export class PagesController {
   @Patch(':id')
   patch(@Param('id') id: string, @Body() updateDto: UpdatePageDto) {
     return this.pagesService.update(id, updateDto);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.STAFF)
+  @Patch(':id/publish')
+  publish(@Param('id') id: string) {
+    return this.pagesService.publish(id);
+  }
+
+  @Roles(UserRole.ADMIN, UserRole.STAFF)
+  @Patch(':id/unpublish')
+  unpublish(@Param('id') id: string) {
+    return this.pagesService.unpublish(id);
   }
 
   /**

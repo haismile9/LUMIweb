@@ -26,6 +26,19 @@ export class CategoriesController {
     return this.categoriesService.findAll(query, userRole);
   }
 
+  @Get('id/:id')
+  @Roles('ADMIN', 'STAFF')
+  @ApiOperation({ summary: 'Láº¥y chi tiáº¿t danh má»¥c theo ID' })
+  async getCategoryById(@Param('id') id: string) {
+    return this.categoriesService.findById(id);
+  }
+
+  @Put('reorder')
+  @Roles('ADMIN', 'STAFF')
+  async reorder(@Body() body: { categories: Array<{ id: string; position: number }> }) {
+    return this.categoriesService.reorder(body.categories || []);
+  }
+
   /**
    * Lấy chi tiết danh mục theo Slug
    */

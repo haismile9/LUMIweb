@@ -163,8 +163,8 @@ export class ProductsService {
    * Lấy chi tiết sản phẩm theo Handle (Slug)
    */
   async findOneByHandle(handle: string) {
-    const product = await this.prisma.product.findUnique({
-      where: { handle },
+    const product = await this.prisma.product.findFirst({
+      where: { handle, status: 'ACTIVE', availableForSale: true },
       include: {
         category: {
           select: { id: true, name: true, slug: true },
@@ -470,7 +470,6 @@ export class ProductsService {
    * Cập nhật danh sách variant của sản phẩm (Sync logic)
    */
   async updateVariants(productId: string, variants: any[]) {
-    console.log('Incoming variants for product', productId, ':', JSON.stringify(variants, null, 2));
     
     if (!Array.isArray(variants)) {
       throw new BadRequestException('Dữ liệu variants phải là một mảng');
@@ -550,15 +549,12 @@ export class ProductsService {
           selectedOptions: v.selectedOptions || []
         };
 
-        console.log(`Processing variant ${index}:`, JSON.stringify(variantData, null, 2));
-
         if (v.id && existingIds.includes(v.id)) {
           // Update existing
           const updated = await tx.productVariant.update({
             where: { id: v.id },
             data: variantData
           });
-          console.log(`Updated variant ${v.id}, new SKU in DB:`, updated.sku);
           results.push(updated);
         } else {
           // Create new
@@ -568,7 +564,6 @@ export class ProductsService {
               productId
             }
           });
-          console.log(`Created new variant, SKU in DB:`, created.sku);
           results.push(created);
         }
       }

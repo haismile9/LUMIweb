@@ -21,6 +21,10 @@ import { CouponsModule } from './coupons/coupons.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { ShippingMethodsModule } from './shipping-methods/shipping-methods.module';
 import { PagesModule } from './pages/pages.module';
+import { WishlistModule } from './wishlist/wishlist.module';
+import { AddressesModule } from './addresses/addresses.module';
+import { SettingsModule } from './settings/settings.module';
+import { PaymentsModule } from './payments/payments.module';
 
 @Module({
   imports: [
@@ -68,6 +72,10 @@ import { PagesModule } from './pages/pages.module';
     ReviewsModule,
     ShippingMethodsModule,
     PagesModule,
+    WishlistModule,
+    AddressesModule,
+    SettingsModule,
+    PaymentsModule,
   ],
   controllers: [AppController],
   providers: [

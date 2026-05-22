@@ -9,6 +9,7 @@ import crypto from 'crypto';
 import { ResendVerifyEmailDto, VerifyEmailDto } from './dto/verify-email.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { InjectRedis } from '@nestjs-modules/ioredis';
 import { Redis } from 'ioredis';
 import { GoogleAuthDto } from './dto/google-auth.dto';
@@ -103,11 +104,12 @@ export class AuthService {
     }
 
     // --- Logic Merge Cart ---
+    let mergeResult: any = null;
     if (sessionCartId) {
       try {
-        await this.cartService.mergeCarts(user.id, { sessionCartId });
+        mergeResult = await this.cartService.mergeCarts(user.id, { sessionCartId });
       } catch (error) {
-        console.error('Lỗi khi merge cart lúc login:', error.message);
+        console.error('Lỗi khi merge cart lúc login:', error?.message || error);
       }
     }
 
@@ -125,6 +127,7 @@ export class AuthService {
         isEmailVerified: !!user.emailVerified,
         createdAt: user.createdAt,
       },
+      mergedCartId: mergeResult?.data?.id || mergeResult?.mergedCartId || null,
       ...tokens,
     };
   }
@@ -249,7 +252,7 @@ export class AuthService {
     const googleUser = await this.verifyGoogleToken(dto.idToken);
 
     // 2. Tìm OAuth provider record
-    let oauthProvider = await (this.prisma as any).oAuthProvider.findUnique({
+    let oauthProvider = await this.prisma.oAuthProvider.findUnique({
       where: {
         provider_providerId: {
           provider: 'GOOGLE',
@@ -284,7 +287,7 @@ export class AuthService {
       }
 
       // Tạo liên kết OAuth provider record
-      await (this.prisma as any).oAuthProvider.create({
+      await this.prisma.oAuthProvider.create({
         data: {
           userId: user.id,
           provider: 'GOOGLE',
@@ -299,11 +302,12 @@ export class AuthService {
     }
 
     // --- Logic Merge Cart ---
+    let mergeResult: any = null;
     if (sessionCartId) {
       try {
-        await this.cartService.mergeCarts(user.id, { sessionCartId });
+        mergeResult = await this.cartService.mergeCarts(user.id, { sessionCartId });
       } catch (error) {
-        console.error('Lỗi khi merge cart lúc login Google:', error.message);
+        console.error('Lỗi khi merge cart lúc login Google:', error?.message || error);
       }
     }
 
@@ -322,6 +326,7 @@ export class AuthService {
         isEmailVerified: !!user.emailVerified,
         createdAt: user.createdAt,
       },
+      mergedCartId: mergeResult?.data?.id || mergeResult?.mergedCartId || null,
       ...tokens,
     };
   }
@@ -382,6 +387,62 @@ export class AuthService {
     await this.prisma.refreshToken.deleteMany({
       where: { userId },
     });
+  }
+
+  async getSessions(userId: string) {
+    const sessions = await this.prisma.refreshToken.findMany({
+      where: { userId, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        userAgent: true,
+        ipAddress: true,
+        isRemembered: true,
+        createdAt: true,
+        expiresAt: true,
+      },
+    });
+
+    return { sessions, data: sessions };
+  }
+
+  async revokeSession(userId: string, id: string) {
+    await this.prisma.refreshToken.deleteMany({ where: { id, userId } });
+    return { success: true };
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto, currentRefreshToken?: string) {
+    if (dto.newPassword !== dto.confirmPassword) {
+      throw new BadRequestException('Password confirmation does not match');
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !user.password) {
+      throw new BadRequestException('Password cannot be changed for this account');
+    }
+
+    const isPasswordValid = await bcrypt.compare(dto.currentPassword, user.password);
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
+    const currentTokenHash = currentRefreshToken ? this.hashToken(currentRefreshToken) : undefined;
+
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { password: hashedPassword },
+      }),
+      this.prisma.refreshToken.deleteMany({
+        where: {
+          userId,
+          ...(currentTokenHash && { token: { not: currentTokenHash } }),
+        },
+      }),
+    ]);
+
+    return { success: true, message: 'Password changed successfully' };
   }
 
   // --- Helpers ---
