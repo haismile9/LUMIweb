@@ -37,18 +37,15 @@ function ProtectedRoute({ children }: { children?: ReactNode }) {
 
   useEffect(() => {
     const checkAuth = async () => {
-      if (user) {
-        setIsChecking(false);
-        return;
-      }
-
       try {
         const userData = await authAPI.getMe();
         if (userData) {
-          setCredentials({ user: userData });
+          const resolvedUser = (userData as any).data || userData;
+          setCredentials({ user: resolvedUser });
         }
       } catch (error) {
         console.error('Failed to restore session:', error);
+        useAuthStore.getState().logout();
       } finally {
         setIsChecking(false);
       }

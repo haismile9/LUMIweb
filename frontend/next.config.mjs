@@ -1,17 +1,6 @@
 const nextConfig = {
   /* config options here */
   output: 'standalone',
-  experimental: {
-    inlineCss: true,
-    useCache: true,
-    clientSegmentCache: true,
-  },
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     unoptimized: true,
     formats: ['image/avif', 'image/webp'],

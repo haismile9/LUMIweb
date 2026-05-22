@@ -6,7 +6,7 @@ import Link from 'next/link';
 async function getCMSPages() {
   try {
     const response = await fetch(`${API_BASE_URL}/pages`, {
-      cache: 'no-store',
+      next: { revalidate: 3600 },
     });
     
     if (!response.ok) return [];

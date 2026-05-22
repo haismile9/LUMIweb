@@ -321,14 +321,17 @@ export const backendAPI = {
   // Coupons API
   async validateCoupon(code: string, subtotal: number) {
     return backendFetch<{
-      valid: boolean;
+      isValid: boolean;
       coupon?: {
+        id: string;
         code: string;
-        discountType: string;
-        discountValue: string;
-        description: string;
+        type: string;
+        value: number;
+        maxDiscountAmount: number | null;
       };
       discountAmount?: number;
+      eligibleSubtotal?: number;
+      isFreeShipping?: boolean;
       message?: string;
     }>('/coupons/validate', {
       method: 'POST',

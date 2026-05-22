@@ -169,7 +169,7 @@ export const productsAPI = {
     return apiCall<any>(`/products?${queryParams}`);
   },
 
-  getById: (id: string) => apiCall<any>(`/products/id/${id}`),
+  getById: (id: string) => apiCall<any>(`/products/admin/id/${id}`),
 
   create: (data: any) => 
     apiCall<any>('/products', {
@@ -396,7 +396,7 @@ export const couponsAPI = {
 
   update: (id: string, data: any) =>
     apiCall<any>(`/coupons/${id}`, {
-      method: 'PUT',
+      method: 'PATCH',
       body: JSON.stringify(data),
     }),
 
@@ -577,7 +577,7 @@ export const pagesAPI = {
     return apiCall<any>(`/pages?${queryParams}`);
   },
 
-  getById: (id: string) => apiCall<any>(`/pages/id/${id}`),
+  getById: (id: string) => apiCall<any>(`/pages/${id}`),
 
   create: (data: {
     title: string;
@@ -663,7 +663,7 @@ export const storageAPI = {
   uploadMultiple: (files: File[]) => {
     const formData = new FormData();
     files.forEach(file => formData.append('files', file));
-    return apiCall<any>('/storage/uploads', {
+    return apiCall<any>('/storage/upload-multiple', {
       method: 'POST',
       body: formData,
     });

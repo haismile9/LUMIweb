@@ -156,7 +156,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
       setCouponError('');
       const response = await backendAPI.validateCoupon(couponCode.trim(), cart.totalPrice || 0);
       
-      if (response.valid && response.coupon) {
+      if (response.isValid && response.coupon) {
         setAppliedCoupon(response.coupon);
         setCouponDiscount(response.discountAmount || 0);
         toast.success(`Áp dụng mã "${response.coupon.code}" thành công!`);

@@ -1,6 +1,6 @@
 'use client';
 
-import type { CartItem } from '@/store/slices/cartSlice';
+import type { CartItem } from '@/store/cart-store';
 import Image from 'next/image';
 import Link from 'next/link';
 import { DeleteItemButton } from './delete-item-button';

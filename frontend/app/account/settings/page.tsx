@@ -39,7 +39,7 @@ export default function SettingsPage() {
     setLoading(true);
 
     try {
-      await authApi.resendVerification();
+      await authApi.resendVerification(user?.email);
       setSuccess('Email xác thực đã được gửi. Vui lòng kiểm tra hộp thư của bạn.');
     } catch (err: any) {
       setError(err.message || 'Không thể gửi email xác thực');
@@ -82,7 +82,7 @@ export default function SettingsPage() {
     setLoading(true);
 
     try {
-      await authApi.changePassword(currentPassword, newPassword);
+      await authApi.changePassword(currentPassword, newPassword, confirmPassword);
       setSuccess('Đổi mật khẩu thành công');
       setCurrentPassword('');
       setNewPassword('');

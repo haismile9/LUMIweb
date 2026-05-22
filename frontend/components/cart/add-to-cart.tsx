@@ -61,7 +61,7 @@ export function AddToCartButton({
   const getButtonText = () => {
     if (!product.availableForSale) return 'Out Of Stock';
     if (!resolvedVariant) return 'Select one';
-    return 'Add To Cart';
+    return 'Thêm vào giỏ';
   };
 
   const isDisabled = !product.availableForSale || !resolvedVariant || isLoading;
@@ -81,10 +81,10 @@ export function AddToCartButton({
       });
 
       if (result?.success && result?.data) {
-        toast.success('Added to cart');
+        toast.success('Đã thêm vào giỏ hàng');
       }
     } catch (error: any) {
-      toast.error(error?.message || 'Failed to add to cart');
+      toast.error(error?.message || 'Lỗi khi thêm vào giỏ hàng');
     }
   };
 

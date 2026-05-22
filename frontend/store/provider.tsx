@@ -15,8 +15,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setCart = useCartStore((state) => state.setCart);
 
   useEffect(() => {
-    // Fetch user on app load if authenticated but no user details
-    if (isAuthenticated && !user) {
+    // Validate the persisted auth state against the HttpOnly cookie.
+    if (isAuthenticated) {
       fetchCurrentUser();
     }
 
@@ -63,7 +63,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
 
     initCart();
-  }, [isAuthenticated, user, fetchCurrentUser, setCart]);
+  }, [isAuthenticated, fetchCurrentUser, setCart]);
 
   return (
     <QueryProvider>

@@ -111,14 +111,12 @@ export default function OrderDetailPage() {
       }
 
       const data = await response.json();
-      console.log('Order data received:', data.data);
-      console.log('Order items:', data.data?.items);
-      console.log('Shipping address:', data.data?.shippingAddress);
-      setOrder(data.data);
+      const orderData = data.data || data;
+      setOrder(orderData);
       
       // Fetch review status for all products in this order
-      if (data.data?.status === 'DELIVERED' && data.data?.items?.length > 0) {
-        await fetchReviewStatus(data.data.items.map((item: OrderItem) => item.productId));
+      if (orderData?.status === 'DELIVERED' && orderData?.items?.length > 0) {
+        await fetchReviewStatus(orderData.items.map((item: OrderItem) => item.productId));
       }
     } catch (err: any) {
       console.error('Error fetching order:', err);
@@ -142,7 +140,10 @@ export default function OrderDetailPage() {
 
       if (response.ok) {
         const data = await response.json();
-        setReviewedProducts(data.data || {});
+        const statusMap = Array.isArray(data.data)
+          ? Object.fromEntries(data.data.map((review: any) => [review.productId, review]))
+          : data.data || {};
+        setReviewedProducts(statusMap);
       }
     } catch (error) {
       console.error('Error fetching review status:', error);

@@ -24,7 +24,8 @@ interface Review {
   rating: number;
   title: string;
   content: string;
-  verifiedPurchase: boolean;
+  verified?: boolean;
+  verifiedPurchase?: boolean;
   user: {
     name: string;
   };
@@ -149,7 +150,11 @@ export function ProductReviewsClient({ productId, initialReviews }: ProductRevie
               </div>
             </div>
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-              
+              <DialogTrigger asChild>
+                <Button disabled={!isAuthenticated}>
+                  Viết đánh giá
+                </Button>
+              </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Viết đánh giá của bạn</DialogTitle>
@@ -230,7 +235,7 @@ export function ProductReviewsClient({ productId, initialReviews }: ProductRevie
                   <div>
                     <div className="flex items-center gap-2">
                       <p className="font-semibold">{review.user.name}</p>
-                      {review.verifiedPurchase && (
+                      {(review.verified || review.verifiedPurchase) && (
                         <div className="flex items-center gap-1 text-xs text-green-600">
                           <Package className="h-3 w-3" />
                           Đã mua hàng

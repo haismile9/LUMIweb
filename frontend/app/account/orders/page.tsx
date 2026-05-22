@@ -44,7 +44,7 @@ export default function OrdersPage() {
     setLoading(true);
 
     try {
-      const response = await apiFetch(`/orders/me?page=${page}&limit=${limit}`);
+      const response = await apiFetch(`/orders/my?page=${page}&limit=${limit}`);
 
       if (!response.ok) {
         throw new Error('Không thể tải danh sách đơn hàng');

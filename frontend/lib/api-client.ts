@@ -154,8 +154,11 @@ export const authApi = {
   },
 
   // Resend verification email
-  resendVerification: async () => {
-    return apiRequest('/auth/resend-verification', { method: 'POST' });
+  resendVerification: async (email?: string) => {
+    return apiRequest('/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify(email ? { email } : {}),
+    });
   },
 
   // Refresh token
@@ -182,10 +185,10 @@ export const authApi = {
   },
 
   // Change password
-  changePassword: async (currentPassword: string, newPassword: string) => {
+  changePassword: async (currentPassword: string, newPassword: string, confirmPassword = newPassword) => {
     return apiRequest('/auth/change-password', {
       method: 'PUT',
-      body: JSON.stringify({ currentPassword, newPassword }),
+      body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
     });
   },
 };
@@ -195,7 +198,7 @@ export const authApi = {
 export const pagesApi = {
   // Get page by handle (public)
   getByHandle: async (handle: string) => {
-    return apiRequest(`/pages/${handle}`);
+    return apiRequest(`/pages/handle/${handle}`);
   },
 
   // Get all pages (admin)
@@ -211,12 +214,13 @@ export const ordersApi = {
   // Get my orders
   getMyOrders: async (params?: { page?: number; limit?: number }) => {
     const query = new URLSearchParams(params as any).toString();
-    return apiRequest(`/orders/me?${query}`);
+    return apiRequest(`/orders/my?${query}`);
   },
 
   // Get order by number
-  getByNumber: async (orderNumber: string) => {
-    return apiRequest(`/orders/number/${orderNumber}`);
+  getByNumber: async (orderNumber: string, email?: string) => {
+    const query = email ? `?email=${encodeURIComponent(email)}` : '';
+    return apiRequest(`/orders/number/${orderNumber}${query}`);
   },
 
   // Create order
@@ -353,9 +357,9 @@ export const reviewsApi = {
 
   // Mark review helpful
   markHelpful: async (id: string, helpful: boolean) => {
-    return apiRequest(`/reviews/${id}/helpful`, {
-      method: 'POST',
-      body: JSON.stringify({ helpful }),
+    return apiRequest(`/reviews/${id}/vote`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isHelpful: helpful }),
     });
   },
 

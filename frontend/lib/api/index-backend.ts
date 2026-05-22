@@ -1,6 +1,4 @@
 // Backend API integration - Replace Shopify with our own backend
-import { unstable_cacheLife as cacheLife, unstable_cacheTag as cacheTag } from 'next/cache';
-import { TAGS } from '@/lib/constants';
 import backendAPI from './backend-api';
 import type {
   Product,
@@ -132,10 +130,6 @@ function transformBackendCollection(backendCollection: any): Collection {
 
 // Public API functions using backend
 export async function getCollections(): Promise<Collection[]> {
-  'use cache';
-  cacheTag(TAGS.collections);
-  cacheLife('seconds');
-
   try {
     const response = await backendAPI.getCollections({ isVisible: true });
     return (response.data || []).map(transformBackendCollection);
@@ -146,10 +140,6 @@ export async function getCollections(): Promise<Collection[]> {
 }
 
 export async function getCollection(handle: string): Promise<Collection | null> {
-  'use cache';
-  cacheTag(TAGS.collections);
-  cacheLife('seconds');
-
   try {
     const collection = await backendAPI.getCollection(handle);
     return collection ? transformBackendCollection(collection) : null;
@@ -160,10 +150,6 @@ export async function getCollection(handle: string): Promise<Collection | null> 
 }
 
 export async function getProduct(handle: string): Promise<Product | null> {
-  'use cache';
-  cacheTag(TAGS.products);
-  cacheLife('seconds');
-
   try {
     const product = await backendAPI.getProduct(handle);
     return product ? transformBackendProduct(product) : null;
@@ -179,10 +165,6 @@ export async function getProducts(params: {
   reverse?: boolean;
   query?: string;
 }): Promise<Product[]> {
-  'use cache';
-  cacheTag(TAGS.products);
-  cacheLife('seconds');
-
   try {
     const sort = mapSortKey(params.sortKey);
     const response = await backendAPI.getProducts({
@@ -205,10 +187,6 @@ export async function getCollectionProducts(params: {
   reverse?: boolean;
   query?: string;
 }): Promise<Product[]> {
-  'use cache';
-  cacheTag(TAGS.collectionProducts);
-  cacheLife('seconds');
-
   try {
     const sort = mapSortKey(params.sortKey);
     const response = await backendAPI.getCollectionProducts(params.collection, {

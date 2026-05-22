@@ -5,7 +5,7 @@ import { Toaster } from 'sonner';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { AppProvider } from '@/store/provider';
 import { DebugGrid } from '@/components/debug-grid';
-import { isDevelopment, API_BASE_URL } from '@/lib/constants';
+import { isDevelopment } from '@/lib/constants';
 import { getCollections } from '@/lib/api';
 import { Header } from '../components/layout/header';
 import dynamic from 'next/dynamic';
@@ -16,22 +16,6 @@ import { GoogleOAuthProvider } from "@react-oauth/google";
 const V0Setup = dynamic(() => import('@/components/v0-setup'));
 
 const isV0 = process.env['VERCEL_URL']?.includes('vusercontent.net') ?? false;
-
-async function getCMSPages() {
-  try {
-    const response = await fetch(`${API_BASE_URL}/pages`, {
-      next: { revalidate: 3600 },
-    });
-    
-    if (!response.ok) return [];
-    
-    const data = await response.json();
-    return (data.pages || data.data || []).filter((page: any) => page.status === 'PUBLISHED');
-  } catch (error) {
-    console.error('Error fetching CMS pages:', error);
-    return [];
-  }
-}
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: '--font-plus-jakarta-sans',
@@ -56,10 +40,7 @@ export default async function RootLayout({
 }>) {
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
-  const [collections, cmsPages] = await Promise.all([
-    getCollections(),
-    getCMSPages()
-  ]);
+  const collections = await getCollections();
 
   return (
     <html lang="vi">
