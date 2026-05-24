@@ -45,14 +45,16 @@ function ProtectedRoute({ children }: { children?: ReactNode }) {
         }
       } catch (error) {
         console.error('Failed to restore session:', error);
-        useAuthStore.getState().logout();
+        if (error instanceof Error && error.message !== 'Network request failed') {
+          useAuthStore.getState().logout();
+        }
       } finally {
         setIsChecking(false);
       }
     };
 
     checkAuth();
-  }, [user, setCredentials]);
+  }, [setCredentials]);
 
   if (isChecking) {
     return (

@@ -48,7 +48,6 @@ export async function Footer() {
               )}
             </ul>
           </div>
-          <span className="mt-3 italic font-semibold md:hidden">Tinh gọn. Tối giản. Không nhàm chán.</span>
         </div>
         <div className="flex justify-between max-md:contents text-muted-foreground">
           <div className="flex flex-col md:flex-row gap-4 max-w-[450px] w-full">

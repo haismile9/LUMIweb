@@ -86,9 +86,6 @@ export default function LoginPage() {
           <div className="bg-white p-6 md:p-10">
             <CardHeader className="space-y-1 px-0 pt-0">
               <CardTitle className="text-2xl font-bold text-center">Đăng nhập</CardTitle>
-              <CardDescription className="text-center">
-                Nhập email và mật khẩu để đăng nhập vào tài khoản của bạn
-              </CardDescription>
             </CardHeader>
 
             <form onSubmit={handleSubmit}>

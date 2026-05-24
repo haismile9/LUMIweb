@@ -90,15 +90,23 @@ async function apiCall<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`;
-  
-  const response = await fetch(url, {
+
+  const requestOptions: RequestInit = {
     ...options,
     credentials: 'include',
     headers: {
       ...getHeaders(!options.body || !(options.body instanceof FormData)),
       ...options.headers,
     },
-  });
+  };
+
+  let response: Response;
+  try {
+    response = await fetch(url, requestOptions);
+  } catch (error) {
+    console.error('API request failed:', error);
+    throw new Error('Network request failed');
+  }
 
   // Handle 401 Unauthorized - Token expired or invalid
   // Skip retry for login and refresh endpoints
@@ -107,14 +115,7 @@ async function apiCall<T>(
     const refreshed = await refreshAccessToken();
     if (refreshed) {
       // Retry once
-      const retryResponse = await fetch(url, {
-        ...options,
-        credentials: 'include',
-        headers: {
-          ...getHeaders(!options.body || !(options.body instanceof FormData)),
-          ...options.headers,
-        },
-      });
+      const retryResponse = await fetch(url, requestOptions);
       if (retryResponse.ok) return retryResponse.json();
     }
 

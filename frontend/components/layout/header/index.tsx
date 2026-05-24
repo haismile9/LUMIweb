@@ -12,19 +12,15 @@ import { useAuthStore } from '@/store/auth-store';
 
 export const navItems: NavItem[] = [
   {
-    label: 'trang chủ',
+    label: 'Trang chủ',
     href: '/',
   },
   {
-    label: 'về chúng tôi',
-    href: '/ve-chung-toi',
-  },
-  {
-    label: 'cửa hàng',
+    label: 'Cửa hàng',
     href: '/shop',
   },
   {
-    label: 'đơn hàng',
+    label: 'Đơn hàng',
     href: '/order',
   },
 ];
@@ -89,7 +85,7 @@ export function Header({ collections }: HeaderProps) {
                 )}
                 prefetch
               >
-                đăng nhập
+                Đăng nhập
               </Link>
             </li>
           )}

@@ -124,7 +124,7 @@ export default function CartModal() {
   return (
     <>
       <Button aria-label="Open cart" onClick={openCart}  size={'sm'}>
-        <span className="max-md:hidden">giỏ hàng</span> ({cart?.totalItems || 0})
+        <span className="max-md:hidden">Giỏ hàng</span> ({cart?.totalItems || 0})
       </Button>
       <AnimatePresence>
         {isOpen && (

@@ -14,7 +14,7 @@ export default function NotFound() {
           <p className="text-muted-foreground text-xl">
             Hãy quay lại{' '}
             <Link href="/" className="text-primary hover:underline font-medium">
-              trang chủ
+              Trang chủ
             </Link>{' '}
             để tiếp tục khám phá.
           </p>

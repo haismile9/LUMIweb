@@ -712,7 +712,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                         )}
                         {method.estimatedDays && (
                           <p className="text-xs text-gray-500 mt-1">
-                            ⏱ Thời gian dự kiến: {method.estimatedDaysMax ? `${method.estimatedDays} - ${method.estimatedDaysMax}` : method.estimatedDays} ngày
+                            Thời gian dự kiến: {method.estimatedDaysMax ? `${method.estimatedDays} - ${method.estimatedDaysMax}` : method.estimatedDays} ngày
                           </p>
                         )}
                       </div>
@@ -736,7 +736,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                     className="mt-1"
                   />
                   <div className="flex-1">
-                    <span className="font-medium">💵 Thanh toán khi nhận hàng (COD)</span>
+                    <span className="font-medium">Thanh toán khi nhận hàng (COD)</span>
                     <p className="text-sm text-gray-600 mt-1">
                       Thanh toán bằng tiền mặt khi nhận hàng.
                     </p>
