@@ -31,8 +31,9 @@ export class CartController {
     // Bug #3 Fix: Nếu user đã login thì bỏ qua sessionId từ cookie/query
     if (userId) sessionId = undefined;
     
-    // Nếu là guest và chưa có sessionId, tạo mới và set cookie
-    if (!userId && !sessionId && !query.cartId) {
+    // If this is a guest request without a session cookie, create one even when
+    // the client sends a cartId. The cartId can be stale localStorage data.
+    if (!userId && !sessionId) {
       sessionId = randomUUID();
       this.setSessionCookie(res, sessionId);
     }
@@ -55,8 +56,13 @@ export class CartController {
     @Body() dto: AddToCartDto,
     @GetCurrentUser('id') userId: string,
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    const sessionId = req.cookies['session_cart_id'];
+    let sessionId = req.cookies['session_cart_id'];
+    if (!userId && !sessionId) {
+      sessionId = randomUUID();
+      this.setSessionCookie(res, sessionId);
+    }
     return this.cartService.addCartItem(cartId, dto, userId, sessionId);
   }
 

@@ -49,6 +49,12 @@ export class CartService {
       return { success: true, data: cart, newCartId: cart.id, replacedCartId: originalCartId };
     }
 
+    if (cart && !cart.userId && cartId && cart.sessionId && sessionId && cart.sessionId !== sessionId) {
+      const originalCartId = cart.id;
+      cart = await this.createCart({ sessionId });
+      return { success: true, data: cart, newCartId: cart.id, replacedCartId: originalCartId };
+    }
+
     // If the cart has been converted (already checked out), do not return it to guests or create items on it.
     // Instead, create a fresh cart for the calling session/user to avoid "cart already paid" errors.
     if (cart && cart.status === 'CONVERTED') {
@@ -160,6 +166,13 @@ export class CartService {
       cart = await this.createCart({ sessionId });
       replacedCartId = originalCartId;
       console.log(`[Cart] Recovered guest cart from user cart ${originalCartId} -> ${cart!.id}`);
+    }
+
+    if (!cart?.userId && cart?.sessionId && sessionId && cart.sessionId !== sessionId) {
+      const originalCartId = cart.id;
+      cart = await this.createCart({ sessionId });
+      replacedCartId = originalCartId;
+      console.log(`[Cart] Recovered guest cart from stale session ${originalCartId} -> ${cart!.id}`);
     }
 
     if (cart?.userId && userId && cart.userId !== userId) throw new ForbiddenException('Forbidden');
