@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+﻿import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { InjectRedis } from '@nestjs-modules/ioredis';
 import Redis from 'ioredis';
 import { PrismaService } from '../prisma/prisma.service';
@@ -7,7 +7,7 @@ import { AddToCartDto, UpdateCartItemDto, MergeCartDto } from './dto/cart.dto';
 @Injectable()
 export class CartService {
   private readonly CART_PREFIX = 'cart';
-  private readonly CART_TTL = 24 * 60 * 60; // 1 ngày
+  private readonly CART_TTL = 24 * 60 * 60; // 1 day
   // Consider reducing TTL to keep Redis cache fresher
   // Reduced to 24 hours to mitigate long-lived stale cache
   // (can be tuned further)
@@ -22,12 +22,12 @@ export class CartService {
   ) {}
 
   /**
-   * Lấy hoặc tạo giỏ hàng
+   * Get or create a cart.
    */
   async getOrCreateCart(userId?: string, sessionId?: string, cartId?: string) {
     let cart: any = null;
 
-    // 1. Tìm giỏ hàng hiện có
+    // 1. Find an existing cart.
     if (cartId) {
       cart = await this.getCartByIdentifier('cartId', cartId);
     } else if (userId) {
@@ -36,9 +36,9 @@ export class CartService {
       cart = await this.getCartByIdentifier('sessionId', sessionId);
     }
 
-    // 2. Kiểm tra quyền truy cập (nếu giỏ hàng thuộc về user khác)
+    // 2. Check access rights if the cart belongs to another user.
     if (cart && cart.userId && userId && cart.userId !== userId) {
-      throw new ForbiddenException('Bạn không có quyền truy cập giỏ hàng này');
+      throw new ForbiddenException('Forbidden');
     }
     // If cart belongs to a user but the request is unauthenticated, do not return it.
     if (cart && cart.userId && !userId) {
@@ -75,7 +75,7 @@ export class CartService {
       // If the cart belongs to another user, keep the original forbidden behaviour above.
     }
 
-    // 3. Nếu chưa có, tạo mới
+    // 3. Create a new cart if none exists.
     if (!cart) {
       cart = await this.createCart({ userId, sessionId });
     }
@@ -84,21 +84,59 @@ export class CartService {
   }
 
   /**
-   * Thêm sản phẩm vào giỏ hàng
+   * Read an existing cart without creating or replacing it.
+   * Intended for checkout flows where a missing/converted cart must fail clearly.
    */
+  async getCart(cartId: string, userId?: string, sessionId?: string) {
+    if (!this.UUID_REGEX.test(cartId)) {
+      throw new NotFoundException('Invalid cart');
+    }
+
+    const cart = await this.prisma.cart.findUnique({
+      where: { id: cartId },
+      include: {
+        user: {
+          select: {
+            email: true,
+            phone: true,
+          },
+        },
+        ...this.getCartInclude(),
+      },
+    });
+
+    if (!cart) {
+      return { success: true, data: null };
+    }
+
+    if (cart.userId && userId && cart.userId !== userId) {
+      throw new ForbiddenException('Forbidden');
+    }
+
+    if (cart.userId && !userId) {
+      throw new ForbiddenException('Forbidden');
+    }
+
+    if (!cart.userId && cart.sessionId && (!sessionId || cart.sessionId !== sessionId)) {
+      throw new ForbiddenException('Forbidden');
+    }
+
+    return { success: true, data: this.formatCart(cart) };
+  }
+
   async addCartItem(cartId: string, dto: AddToCartDto, userId?: string, sessionId?: string) {
-    if (!this.UUID_REGEX.test(cartId)) throw new NotFoundException('Giỏ hàng không hợp lệ');
+    if (!this.UUID_REGEX.test(cartId)) throw new NotFoundException('Invalid cart');
     const { productId, variantId, quantity } = dto;
 
     let cart = await this.prisma.cart.findUnique({ where: { id: cartId } });
     
-    // Nếu không tìm thấy cart trong DB (ví dụ đã bị xóa sau khi đặt hàng)
+    // If the cart is missing from DB, recover by creating a fresh one.
     if (!cart) {
       console.warn(`[Cart] Cart ${cartId} not found. Attempting to recover/create a new one.`);
       const recoverResponse = await this.getOrCreateCart(userId, sessionId);
       cart = recoverResponse.data;
       
-      if (!cart) throw new NotFoundException('Không thể tạo hoặc khôi phục giỏ hàng');
+      if (!cart) throw new NotFoundException('Unable to create or recover cart');
       console.log(`[Cart] Recovered to new cart: ${cart.id}`);
     }
 
@@ -109,7 +147,7 @@ export class CartService {
       const recoverResponse = await this.getOrCreateCart(userId, sessionId, cartId);
       const newCart = recoverResponse?.data;
       if (!newCart) {
-        throw new BadRequestException('Giỏ hàng đã được thanh toán');
+        throw new BadRequestException('Cart has already been checked out');
       }
       replacedCartId = cart.id;
       cart = newCart;
@@ -137,7 +175,7 @@ export class CartService {
       await this.prisma.$transaction(async (tx) => {
         const variantTx = await tx.productVariant.findUnique({ where: { id: variantId } });
         if (!variantTx || variantTx.productId !== productId) {
-          throw new BadRequestException('Sản phẩm hoặc biến thể không hợp lệ');
+          throw new BadRequestException('Invalid product or variant');
         }
 
         const existingItemTx = await tx.cartItem.findFirst({ where: { cartId: effectiveCartId, variantId } });
@@ -145,12 +183,12 @@ export class CartService {
         if (existingItemTx) {
           const newQty = existingItemTx.quantity + quantity;
           if (variantTx.inventoryQuantity < newQty) {
-            throw new BadRequestException(`Sản phẩm ${variantTx.title} không đủ tồn kho. Còn lại: ${variantTx.inventoryQuantity}`);
+            throw new BadRequestException(`Product ${variantTx.title} has insufficient stock. Remaining: ${variantTx.inventoryQuantity}`);
           }
           await tx.cartItem.update({ where: { id: existingItemTx.id }, data: { quantity: newQty } });
         } else {
           if (variantTx.inventoryQuantity < quantity) {
-            throw new BadRequestException(`Không đủ tồn kho. Còn lại: ${variantTx.inventoryQuantity}`);
+            throw new BadRequestException(`Insufficient stock. Remaining: ${variantTx.inventoryQuantity}`);
           }
           await tx.cartItem.create({
             data: {
@@ -177,10 +215,10 @@ export class CartService {
   }
 
   /**
-   * Cập nhật số lượng item
+   * Update cart item quantity.
    */
   async updateCartItem(cartId: string, itemId: string, dto: UpdateCartItemDto, userId?: string, sessionId?: string) {
-    if (!this.UUID_REGEX.test(cartId)) throw new NotFoundException('Giỏ hàng không tồn tại');
+    if (!this.UUID_REGEX.test(cartId)) throw new NotFoundException('Cart not found');
     const { quantity } = dto;
 
     let cart = await this.prisma.cart.findUnique({ where: { id: cartId } });
@@ -189,15 +227,15 @@ export class CartService {
       console.warn(`[Cart] Cart ${cartId} not found in update. Recovering...`);
       const recoverResponse = await this.getOrCreateCart(userId, sessionId);
       cart = recoverResponse.data;
-      if (!cart) throw new NotFoundException('Giỏ hàng không tồn tại');
+      if (!cart) throw new NotFoundException('Cart not found');
     }
 
-    if (cart?.status === 'CONVERTED') throw new BadRequestException('Giỏ hàng đã được thanh toán');
+    if (cart?.status === 'CONVERTED') throw new BadRequestException('Cart has already been checked out');
 
-    if (cart && cart.userId && userId && cart.userId !== userId) throw new ForbiddenException('Bạn không có quyền truy cập giỏ hàng này');
-    if (cart?.userId && !userId) throw new ForbiddenException('Bạn không có quyền truy cập giỏ hàng này');
+    if (cart && cart.userId && userId && cart.userId !== userId) throw new ForbiddenException('Forbidden');
+    if (cart?.userId && !userId) throw new ForbiddenException('Forbidden');
     if (!cart?.userId && cart?.sessionId && (!sessionId || cart.sessionId !== sessionId)) {
-      throw new ForbiddenException('Bạn không có quyền truy cập giỏ hàng này');
+      throw new ForbiddenException('Forbidden');
     }
 
     const effectiveCartId = cart.id;
@@ -209,10 +247,10 @@ export class CartService {
         where: { id: itemId },
         include: { variant: true },
       });
-      if (!item) throw new NotFoundException('Không tìm thấy sản phẩm trong giỏ');
+      if (!item) throw new NotFoundException('Product not found in cart');
 
       if (item.variant.inventoryQuantity < quantity) {
-        throw new BadRequestException('Không đủ tồn kho');
+        throw new BadRequestException('Insufficient stock');
       }
 
       await this.prisma.cartItem.update({
@@ -231,14 +269,14 @@ export class CartService {
   }
 
   /**
-   * Xóa toàn bộ giỏ hàng
+   * Clear all cart items.
    */
   async clearCart(cartId: string, userId?: string, sessionId?: string) {
-    if (!this.UUID_REGEX.test(cartId)) throw new NotFoundException('Giỏ hàng không tồn tại');
+    if (!this.UUID_REGEX.test(cartId)) throw new NotFoundException('Cart not found');
 
     const cart = await this.prisma.cart.findUnique({ where: { id: cartId } });
     if (!cart) {
-      // Nếu là ghost cart trong Redis, xóa tất cả các khóa liên quan trong Redis
+      // If this is a ghost cart in Redis, remove all related Redis keys.
       try {
         await this.invalidateRedisKeys({ id: cartId, sessionId: cartId });
       } catch (err) {
@@ -247,7 +285,7 @@ export class CartService {
       return { success: true };
     }
     
-    if (cart.status === 'CONVERTED') throw new BadRequestException('Giỏ hàng đã được thanh toán');
+    if (cart.status === 'CONVERTED') throw new BadRequestException('Cart has already been checked out');
     if (cart.userId && userId && cart.userId !== userId) throw new ForbiddenException('Forbidden');
     if (cart.userId && !userId) throw new ForbiddenException('Forbidden');
     if (!cart.userId && cart.sessionId && (!sessionId || cart.sessionId !== sessionId)) {
@@ -266,13 +304,13 @@ export class CartService {
   }
 
   /**
-   * Xóa item khỏi giỏ
+   * Remove item from cart.
    */
   async removeCartItem(cartId: string, itemId: string, userId?: string, sessionId?: string) {
-    if (!this.UUID_REGEX.test(cartId)) throw new NotFoundException('Giỏ hàng không tồn tại');
+    if (!this.UUID_REGEX.test(cartId)) throw new NotFoundException('Cart not found');
     const cart = await this.prisma.cart.findUnique({ where: { id: cartId } });
-    if (!cart) throw new NotFoundException('Giỏ hàng không tồn tại');
-    if (cart.status === 'CONVERTED') throw new BadRequestException('Giỏ hàng đã được thanh toán');
+    if (!cart) throw new NotFoundException('Cart not found');
+    if (cart.status === 'CONVERTED') throw new BadRequestException('Cart has already been checked out');
     if (cart.userId && userId && cart.userId !== userId) throw new ForbiddenException('Forbidden');
     if (cart.userId && !userId) throw new ForbiddenException('Forbidden');
     if (!cart.userId && cart.sessionId && (!sessionId || cart.sessionId !== sessionId)) {
@@ -291,7 +329,7 @@ export class CartService {
   }
 
   /**
-   * Gộp giỏ hàng (Guest -> User)
+   * Merge carts (Guest -> User).
    */
   async mergeCarts(userId: string, dto: MergeCartDto) {
     const { sessionCartId } = dto;
@@ -312,7 +350,7 @@ export class CartService {
       }
 
       if (sessionCartTx.userId && sessionCartTx.userId !== userId) {
-        throw new ForbiddenException('Không thể gộp giỏ hàng của người dùng khác');
+        throw new ForbiddenException('Cannot merge a cart owned by another user');
       }
 
       let userCartTx = await tx.cart.findFirst({ where: { userId } });
@@ -340,14 +378,14 @@ export class CartService {
         if (existing) {
           const newQty = existing.quantity + item.quantity;
           if (variant && variant.inventoryQuantity < newQty) {
-            throw new BadRequestException(`Sản phẩm ${variant.title} không đủ tồn kho để gộp. Còn lại: ${variant.inventoryQuantity}`);
+            throw new BadRequestException(`Product ${variant.title} has insufficient stock to merge. Remaining: ${variant.inventoryQuantity}`);
           }
           await tx.cartItem.update({ where: { id: existing.id }, data: { quantity: newQty } });
           // remove session item
           await tx.cartItem.delete({ where: { id: item.id } });
         } else {
           if (variant && variant.inventoryQuantity < item.quantity) {
-            throw new BadRequestException(`Sản phẩm ${variant.title} không đủ tồn kho để gộp. Còn lại: ${variant.inventoryQuantity}`);
+            throw new BadRequestException(`Product ${variant.title} has insufficient stock to merge. Remaining: ${variant.inventoryQuantity}`);
           }
           // move session item to user cart by changing cartId
           await tx.cartItem.update({ where: { id: item.id }, data: { cartId: userCartTx.id } });

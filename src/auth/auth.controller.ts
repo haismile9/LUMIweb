@@ -150,7 +150,7 @@ export class AuthController {
     if (refreshToken) await this.authService.logout(refreshToken);
 
     res.clearCookie('lumi_at', { path: '/' });
-    res.clearCookie('lumi_rt', { path: '/auth/refresh' });
+    res.clearCookie('lumi_rt', { path: '/api/auth/refresh' });
     // Also clear guest session cart cookie on logout to avoid showing stale guest cart
     res.clearCookie('session_cart_id', { path: '/' });
 
@@ -242,7 +242,7 @@ export class AuthController {
       httpOnly: true,
       secure: isProduction,
       sameSite: isProduction ? 'strict' : 'lax',
-      path: '/auth/refresh',
+      path: '/api/auth/refresh',
       maxAge: rtExpiresAt.getTime() - Date.now(),
     });
   }

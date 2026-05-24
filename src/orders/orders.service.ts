@@ -1,10 +1,10 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+﻿import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CouponsService } from '../coupons/coupons.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order.dto';
 import { OrderQueryDto } from './dto/order-query.dto';
-import { OrderStatus, PaymentStatus, FulfillmentStatus } from '@prisma/client';
+import { OrderStatus, PaymentStatus, FulfillmentStatus, Prisma } from '@prisma/client';
 import { CartService } from '../cart/cart.service';
 import crypto from 'crypto';
 
@@ -17,83 +17,78 @@ export class OrdersService {
   ) {}
 
   /**
-   * Tạo đơn hàng mới từ giỏ hàng
+   * Create a new order from an existing cart.
    */
   async create(dto: CreateOrderDto, userId?: string, email?: string, sessionId?: string) {
-    const {
-      cartId,
-      shippingAddressId,
-      newShippingAddress,
-      paymentMethod,
-      customerNote,
-      couponCode,
-      shippingMethodCode,
-    } = dto;
-
-    // 1. Lấy thông tin giỏ hàng qua CartService để tận dụng Redis cache
-    console.log(`[Order] Creating order. Received cartId: ${cartId}, userId from guard: ${userId}`);
     const effectiveSessionId = userId ? undefined : sessionId;
-    const cartResponse = await this.cartService.getOrCreateCart(userId, effectiveSessionId, cartId);
-    const cart = cartResponse.data;
+    const cart = await this.resolveCart(dto.cartId, userId, effectiveSessionId);
 
-    // Log chi tiết về cart tìm thấy
-    if (cart) {
-      console.log(`[Order Debug] Found cart ID: ${cart.id}, items count: ${cart.items?.length}, cart.userId: ${cart.userId}`);
+    this.validateCartState(cart);
+
+    const resolvedEmail = await this.resolveEmail(dto.email, email, userId, cart);
+
+    if (!dto.shippingAddressId && !dto.newShippingAddress) {
+      throw new BadRequestException('Shipping address is required');
     }
+
+    const pricing = await this.calculatePricing(cart, dto.shippingMethodCode, dto.couponCode, userId, resolvedEmail);
+    const result = await this.runCreateOrderTransaction(cart, dto, userId, resolvedEmail, pricing);
+
+    await this.safeInvalidateCartCache(cart.id, userId, cart.sessionId);
+
+    return result;
+  }
+
+  private async resolveCart(cartId: string, userId?: string, sessionId?: string) {
+    const cartResponse = await this.cartService.getCart(cartId, userId, sessionId);
+    const cart = cartResponse?.data;
 
     if (!cart) {
-      console.error(`[Order Error] Cart not found: "${cartId}"`);
-      const latestCarts = await this.prisma.cart.findMany({
-        take: 5,
-        orderBy: { createdAt: 'desc' },
-        select: { id: true, sessionId: true, userId: true, _count: { select: { items: true } } }
-      });
-      console.log('[Debug] Latest 5 carts in DB:', JSON.stringify(latestCarts, null, 2));
-      throw new BadRequestException('Giỏ hàng không tồn tại');
+      throw new BadRequestException('Cart not found');
     }
 
-    if (!userId && (!cart.sessionId || !effectiveSessionId || cart.sessionId !== effectiveSessionId)) {
-      throw new ForbiddenException('Forbidden checkout cart');
-    }
+    return cart;
+  }
 
+  private validateCartState(cart: any) {
     if (cart.items.length === 0) {
-      console.error(`[Order Error] Cart is empty: ${cartId}`);
-      throw new BadRequestException('Giỏ hàng trống');
+      throw new BadRequestException('Cart is empty');
     }
 
     if (cart.status === 'CONVERTED') {
-      throw new BadRequestException('Giỏ hàng này đã được thanh toán');
+      throw new BadRequestException('Cart has already been checked out');
     }
+  }
 
-    // 2. Resolve email trước khi vào transaction (tránh extra DB call bên trong)
-    let resolvedEmail = dto.email || email || cart.user?.email || '';
-    if (!resolvedEmail && userId) {
+  private async resolveEmail(dtoEmail?: string, guardEmail?: string, userId?: string, cart?: any) {
+    const resolvedEmail = dtoEmail || guardEmail || cart?.user?.email || '';
+    if (resolvedEmail) return resolvedEmail;
+
+    if (userId) {
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
         select: { email: true },
       });
-      resolvedEmail = user?.email || '';
+      if (user?.email) return user.email;
     }
 
-    if (!resolvedEmail) {
-      throw new BadRequestException('Vui lòng cung cấp địa chỉ email để đặt hàng');
-    }
+    throw new BadRequestException('Email is required to place an order');
+  }
 
-    // 3. Xử lý địa chỉ giao hàng (tạo trong transaction để tránh orphan)
-    let finalAddressId = shippingAddressId;
-    if (!finalAddressId && !newShippingAddress) {
-      throw new BadRequestException('Vui lòng cung cấp địa chỉ giao hàng');
-    }
-
-    // 4. Tính toán subtotal
+  private async calculatePricing(
+    cart: any,
+    shippingMethodCode?: string,
+    couponCode?: string,
+    userId?: string,
+    resolvedEmail?: string,
+  ) {
     const subtotal = cart.items.reduce(
-      (sum, item) => sum + Number(item.price) * item.quantity,
+      (sum: number, item: any) => sum + Number(item.price) * item.quantity,
       0,
     );
 
-    // 5. Tính phí vận chuyển
     let shippingCost = 0;
-    let shippingMethodName = 'Giao hàng tiêu chuẩn';
+    let shippingMethodName = 'Standard shipping';
 
     if (shippingMethodCode) {
       const method = await this.prisma.shippingMethod.findUnique({
@@ -110,7 +105,6 @@ export class OrdersService {
       }
     }
 
-    // 6. Validate và apply coupon
     let discount = 0;
     let appliedCouponId: string | undefined;
 
@@ -120,7 +114,7 @@ export class OrdersService {
           {
             code: couponCode,
             cartId: cart.id,
-            cartItems: cart.items.map((item) => ({
+            cartItems: cart.items.map((item: any) => ({
               productId: item.productId,
               categoryId: item.product?.categoryId || undefined,
               price: Number(item.price),
@@ -133,188 +127,250 @@ export class OrdersService {
         discount = Number(couponResult.discountAmount) || 0;
         appliedCouponId = couponResult.coupon.id;
 
-        // FREE_SHIPPING coupon → miễn phí ship
         if (couponResult.isFreeShipping) {
           shippingCost = 0;
         }
       } catch (err) {
-        throw new BadRequestException(`Mã giảm giá không hợp lệ: ${err.message}`);
+        const message = err instanceof Error ? err.message : String(err);
+        throw new BadRequestException(`Invalid coupon: ${message}`);
       }
     }
 
-    const total = Math.max(0, subtotal + shippingCost - discount);
+    return {
+      subtotal,
+      shippingCost,
+      shippingMethodName,
+      discount,
+      appliedCouponId,
+      total: Math.max(0, subtotal + shippingCost - discount),
+    };
+  }
 
-    console.log(`[Order] Creating order for ${resolvedEmail}. Subtotal: ${subtotal}, Shipping: ${shippingCost}, Discount: ${discount}, Total: ${total}`);
-
-    // 7. Tạo đơn hàng trong Transaction (bao gồm cả check tồn kho)
+  private async runCreateOrderTransaction(
+    cart: any,
+    dto: CreateOrderDto,
+    userId: string | undefined,
+    resolvedEmail: string,
+    pricing: {
+      subtotal: number;
+      shippingCost: number;
+      shippingMethodName: string;
+      discount: number;
+      appliedCouponId?: string;
+      total: number;
+    },
+  ) {
     try {
-      const result = await this.prisma.$transaction(async (tx) => {
-        // a. Kiểm tra & trừ tồn kho TRONG transaction để tránh race condition
-        for (const item of cart.items) {
-          const variant = await tx.productVariant.findUnique({
-            where: { id: item.variantId },
-            select: { id: true, inventoryQuantity: true, inventoryPolicy: true, title: true }
-          });
+      return await this.prisma.$transaction(async (tx) => {
+        const cartClaim = await tx.cart.updateMany({
+          where: {
+            id: cart.id,
+            status: 'ACTIVE',
+          },
+          data: {
+            status: 'CONVERTED',
+            sessionId: null,
+          },
+        });
 
-          if (!variant) {
-            throw new BadRequestException(
-              `Sản phẩm "${item.product.title} - ${item.variant?.title}" không tồn tại`,
-            );
-          }
-
-          if (variant.inventoryPolicy === 'DENY') {
-            const updated = await tx.productVariant.updateMany({
-              where: {
-                id: item.variantId,
-                inventoryQuantity: { gte: item.quantity },
-              },
-              data: { inventoryQuantity: { decrement: item.quantity } },
-            });
-
-            if (updated.count !== 1) {
-              const latestVariant = await tx.productVariant.findUnique({
-                where: { id: item.variantId },
-                select: { inventoryQuantity: true },
-              });
-              const remaining = latestVariant?.inventoryQuantity ?? 0;
-              throw new BadRequestException(
-                `Sáº£n pháº©m "${item.product.title} - ${item.variant?.title || variant?.title}" khÃ´ng Ä‘á»§ tá»“n kho. CÃ²n láº¡i: ${remaining}`,
-              );
-            }
-
-            continue;
-          }
-
-          if (false) {
-            const remaining = variant?.inventoryQuantity ?? 0;
-            throw new BadRequestException(
-              `Sản phẩm "${item.product.title} - ${item.variant?.title || variant?.title}" không đủ tồn kho. Còn lại: ${remaining}`,
-            );
-          }
-
-          // Trừ tồn kho
-          await tx.productVariant.update({
-            where: { id: item.variantId },
-            data: { inventoryQuantity: { decrement: item.quantity } },
-          });
+        if (cartClaim.count === 0) {
+          throw new BadRequestException('Cart has already been checked out');
         }
 
-        // b. Tạo bản ghi Order
-        const orderNumber = `LUMI-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-        
-        // Resolve address inside transaction
-        if (newShippingAddress) {
+        await this.deductInventory(tx, cart.items);
+
+        let finalAddressId = dto.shippingAddressId;
+        if (dto.newShippingAddress) {
           const address = await tx.address.create({
             data: {
-              ...newShippingAddress,
+              ...dto.newShippingAddress,
               userId,
             },
           });
           finalAddressId = address.id;
         }
 
-        const orderPhone = cart.user?.phone || newShippingAddress?.phone || null;
+        const order = await this.createOrderRecord(tx, cart, dto, userId, resolvedEmail, pricing, finalAddressId);
 
-        const order = await tx.order.create({
-          data: {
-            orderNumber,
-            userId,
-            email: resolvedEmail,
-            phone: orderPhone,
-            status: OrderStatus.PENDING,
-            paymentStatus: PaymentStatus.PENDING,
-            fulfillmentStatus: FulfillmentStatus.UNFULFILLED,
-            subtotal,
-            shippingCost,
-            discount,
-            total,
-            discountCode: couponCode,
-            couponId: appliedCouponId,
-            shippingMethod: shippingMethodCode,
-            shippingMethodName,
-            shippingAddressId: finalAddressId,
-            paymentMethod,
-            customerNote,
-          },
+        await tx.orderItem.createMany({
+          data: cart.items.map((item: any) => ({
+            orderId: order.id,
+            productId: item.productId,
+            variantId: item.variantId,
+            title: item.product.title,
+            variantTitle: item.variant.title,
+            sku: item.variant.sku,
+            quantity: item.quantity,
+            price: item.price,
+            total: Number(item.price) * item.quantity,
+            imageUrl: item.product.images?.[0]?.url || null,
+          })),
         });
 
-        // c. Tạo Order Items (Snapshot)
-        for (const item of cart.items) {
-          await tx.orderItem.create({
-            data: {
-              orderId: order.id,
-              productId: item.productId,
-              variantId: item.variantId,
-              title: item.product.title,
-              variantTitle: item.variant.title,
-              sku: item.variant.sku,
-              quantity: item.quantity,
-              price: item.price,
-              total: Number(item.price) * item.quantity,
-              imageUrl: item.product.images?.[0]?.url || null,
-            },
-          });
-        }
-
-        // d. Ghi nhận sử dụng coupon
-        if (appliedCouponId) {
-          await tx.coupon.update({
-            where: { id: appliedCouponId },
-            data: { usedCount: { increment: 1 } },
-          });
-
-          await tx.couponUsage.create({
-            data: {
-              couponId: appliedCouponId,
-              userId,
-              orderId: order.id,
-              email: resolvedEmail,
-            },
-          });
-        }
-
-        // e. Đánh dấu giỏ hàng đã thanh toán (nếu giỏ hàng có tồn tại trong DB)
-        try {
-          const dbCart = await tx.cart.findUnique({ where: { id: cart.id } });
-          if (dbCart) {
-            await tx.cart.update({
-              where: { id: cart.id },
-              data: { 
-                status: 'CONVERTED',
-                sessionId: null, // Giải phóng sessionId để có thể tạo giỏ hàng mới cho session này
-              },
-            });
-          } else {
-            console.log(`[Order] Cart ${cart.id} not found in DB (Ghost Cart in Redis), skipping status update.`);
-          }
-        } catch (e) {
-          console.warn(`[Order] Failed to update cart status: ${e.message}`);
+        if (pricing.appliedCouponId) {
+          await this.recordCouponUsage(tx, pricing.appliedCouponId, userId, order.id, resolvedEmail);
         }
 
         return {
-          message: 'Đặt hàng thành công',
+          message: 'Order created successfully',
           order,
         };
       });
-
-      // Clear/Invalidate cart cache in Redis after successful order creation
-      try {
-        await this.cartService.invalidateCartCache(cart.id, userId, cart.sessionId);
-        console.log(`[Order] Successfully invalidated Redis cache for cart: ${cart.id}`);
-      } catch (redisErr) {
-        console.warn(`[Order] Failed to invalidate cart Redis cache: ${redisErr instanceof Error ? redisErr.message : String(redisErr)}`);
-      }
-
-      return result;
     } catch (error) {
       if (error instanceof BadRequestException) throw error;
       console.error('[Order Error]', error);
-      throw new BadRequestException('Có lỗi xảy ra khi xử lý đơn hàng. Vui lòng thử lại.');
+      throw new BadRequestException('Failed to process order. Please try again.');
+    }
+  }
+
+  private async deductInventory(tx: Prisma.TransactionClient, items: any[]) {
+    for (const item of items) {
+      const variant = await tx.productVariant.findUnique({
+        where: { id: item.variantId },
+        select: { id: true, inventoryQuantity: true, inventoryPolicy: true, title: true },
+      });
+
+      if (!variant) {
+        throw new BadRequestException(
+          `Product "${item.product.title} - ${item.variant?.title}" does not exist`,
+        );
+      }
+
+      if (variant.inventoryPolicy === 'DENY') {
+        const updated = await tx.productVariant.updateMany({
+          where: {
+            id: item.variantId,
+            inventoryQuantity: { gte: item.quantity },
+          },
+          data: { inventoryQuantity: { decrement: item.quantity } },
+        });
+
+        if (updated.count !== 1) {
+          const latestVariant = await tx.productVariant.findUnique({
+            where: { id: item.variantId },
+            select: { inventoryQuantity: true },
+          });
+          const remaining = latestVariant?.inventoryQuantity ?? 0;
+          throw new BadRequestException(
+            `Insufficient stock for "${item.product.title} - ${item.variant?.title || variant.title}". Remaining: ${remaining}`,
+          );
+        }
+
+        continue;
+      }
+
+      await tx.productVariant.update({
+        where: { id: item.variantId },
+        data: { inventoryQuantity: { decrement: item.quantity } },
+      });
+    }
+  }
+
+  private async createOrderRecord(
+    tx: Prisma.TransactionClient,
+    cart: any,
+    dto: CreateOrderDto,
+    userId: string | undefined,
+    resolvedEmail: string,
+    pricing: {
+      subtotal: number;
+      shippingCost: number;
+      shippingMethodName: string;
+      discount: number;
+      appliedCouponId?: string;
+      total: number;
+    },
+    finalAddressId?: string,
+  ) {
+    const orderNumber = `LUMI-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const orderPhone = cart.user?.phone || dto.newShippingAddress?.phone || null;
+
+    return tx.order.create({
+      data: {
+        orderNumber,
+        userId,
+        email: resolvedEmail,
+        phone: orderPhone,
+        status: OrderStatus.PENDING,
+        paymentStatus: PaymentStatus.PENDING,
+        fulfillmentStatus: FulfillmentStatus.UNFULFILLED,
+        subtotal: pricing.subtotal,
+        shippingCost: pricing.shippingCost,
+        discount: pricing.discount,
+        total: pricing.total,
+        discountCode: dto.couponCode,
+        couponId: pricing.appliedCouponId,
+        shippingMethod: dto.shippingMethodCode,
+        shippingMethodName: pricing.shippingMethodName,
+        shippingAddressId: finalAddressId,
+        paymentMethod: dto.paymentMethod,
+        customerNote: dto.customerNote,
+      },
+    });
+  }
+
+  private async recordCouponUsage(
+    tx: Prisma.TransactionClient,
+    couponId: string,
+    userId: string | undefined,
+    orderId: string,
+    email: string,
+  ) {
+    const coupon = await tx.coupon.findUnique({
+      where: { id: couponId },
+      select: { usageLimit: true, usageLimitPerUser: true },
+    });
+
+    if (!coupon) {
+      throw new BadRequestException('Invalid coupon');
+    }
+
+    const couponClaim = await tx.coupon.updateMany({
+      where: {
+        id: couponId,
+        ...(coupon.usageLimit ? { usedCount: { lt: coupon.usageLimit } } : {}),
+      },
+      data: { usedCount: { increment: 1 } },
+    });
+
+    if (couponClaim.count !== 1) {
+      throw new BadRequestException('Coupon usage limit has been reached');
+    }
+
+    if (coupon.usageLimitPerUser) {
+      const userUsages = await tx.couponUsage.count({
+        where: {
+          couponId,
+          ...(userId ? { userId } : { email }),
+        },
+      });
+
+      if (userUsages >= coupon.usageLimitPerUser) {
+        throw new BadRequestException('Coupon usage limit per customer has been reached');
+      }
+    }
+
+    await tx.couponUsage.create({
+      data: {
+        couponId,
+        userId,
+        orderId,
+        email,
+      },
+    });
+  }
+
+  private async safeInvalidateCartCache(cartId: string, userId?: string, sessionId?: string | null) {
+    try {
+      await this.cartService.invalidateCartCache(cartId, userId, sessionId || undefined);
+      console.log(`[Order] Successfully invalidated Redis cache for cart: ${cartId}`);
+    } catch (redisErr) {
+      console.warn(`[Order] Failed to invalidate cart Redis cache: ${redisErr instanceof Error ? redisErr.message : String(redisErr)}`);
     }
   }
 
   /**
-   * Danh sách đơn hàng (Admin/Staff)
+   * List orders (Admin/Staff).
    */
   async findAll(query: OrderQueryDto) {
     const { page = 1, limit = 10, status, paymentStatus, search, userId } = query;
@@ -360,7 +416,7 @@ export class OrdersService {
   }
 
   /**
-   * Chi tiết đơn hàng
+   * Order detail.
    */
   async findOne(id: string, userId?: string) {
     const order = await this.prisma.order.findUnique({
@@ -375,17 +431,17 @@ export class OrdersService {
       },
     });
 
-    if (!order) throw new NotFoundException('Đơn hàng không tồn tại');
+    if (!order) throw new NotFoundException('Order not found');
 
     if (userId && order.userId !== userId) {
-      throw new ForbiddenException('Bạn không có quyền xem đơn hàng này');
+      throw new ForbiddenException('Forbidden order');
     }
 
     return order;
   }
 
   /**
-   * Tìm đơn hàng bằng mã và email (Theo dõi đơn hàng)
+   * Track order by order number and email.
    */
   async trackOrder(orderNumber: string, email?: string, userId?: string) {
     if (!email && !userId) {
@@ -406,19 +462,19 @@ export class OrdersService {
       },
     });
 
-    if (!order) throw new NotFoundException('Không tìm thấy đơn hàng phù hợp');
+    if (!order) throw new NotFoundException('No matching order found');
 
     return order;
   }
 
   /**
-   * Cập nhật trạng thái đơn hàng
+   * Update order status.
    */
   async updateStatus(id: string, dto: UpdateOrderStatusDto) {
     const order = await this.prisma.order.findUnique({ where: { id } });
-    if (!order) throw new NotFoundException('Đơn hàng không tồn tại');
+    if (!order) throw new NotFoundException('Order not found');
 
-    // TODO: Gửi mail thông báo khi trạng thái thay đổi
+    // TODO: Send an email notification when the status changes.
     return this.prisma.order.update({
       where: { id },
       data: dto,
@@ -465,28 +521,53 @@ export class OrdersService {
   }
 
   async cancel(id: string, userId: string, reason?: string) {
-    const order = await this.prisma.order.findUnique({ where: { id } });
+    const order = await this.prisma.order.findUnique({
+      where: { id },
+      select: { id: true, userId: true, status: true, customerNote: true },
+    });
     if (!order) throw new NotFoundException('Order not found');
     if (order.userId !== userId) throw new ForbiddenException('Forbidden order');
     if (!['PENDING', 'CONFIRMED'].includes(order.status)) {
       throw new BadRequestException('Order cannot be cancelled');
     }
 
-    return this.prisma.order.update({
-      where: { id },
-      data: {
-        status: OrderStatus.CANCELLED,
-        cancelledAt: new Date(),
-        customerNote: reason
-          ? [order.customerNote, `Cancel reason: ${reason}`].filter(Boolean).join('\n')
-          : order.customerNote,
-      },
-      include: { items: true, shippingAddress: true },
+    return this.prisma.$transaction(async (tx) => {
+      const cancelClaim = await tx.order.updateMany({
+        where: {
+          id,
+          userId,
+          status: { in: [OrderStatus.PENDING, OrderStatus.CONFIRMED] },
+        },
+        data: {
+          status: OrderStatus.CANCELLED,
+          cancelledAt: new Date(),
+          customerNote: reason
+            ? [order.customerNote, `Cancel reason: ${reason}`].filter(Boolean).join('\n')
+            : order.customerNote,
+        },
+      });
+
+      if (cancelClaim.count !== 1) {
+        throw new BadRequestException('Order cannot be cancelled');
+      }
+
+      const items = await tx.orderItem.findMany({ where: { orderId: id } });
+      for (const item of items) {
+        await tx.productVariant.update({
+          where: { id: item.variantId },
+          data: { inventoryQuantity: { increment: item.quantity } },
+        });
+      }
+
+      return tx.order.findUnique({
+        where: { id },
+        include: { items: true, shippingAddress: true },
+      });
     });
   }
 
   /**
-   * Thống kê đơn hàng (Summary)
+   * Order summary.
    */
   async getSummary() {
     const [totalOrders, pendingOrders, totalRevenue] = await Promise.all([
