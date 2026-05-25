@@ -1,18 +1,15 @@
-﻿import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+﻿import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRedis } from '@nestjs-modules/ioredis';
 import Redis from 'ioredis';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AddToCartDto, UpdateCartItemDto, MergeCartDto } from './dto/cart.dto';
 
 @Injectable()
 export class CartService {
   private readonly CART_PREFIX = 'cart';
-  private readonly CART_TTL = 24 * 60 * 60; // 1 day
-  // Consider reducing TTL to keep Redis cache fresher
-  // Reduced to 24 hours to mitigate long-lived stale cache
-  // (can be tuned further)
-  // NOTE: existing keys may still live until they expire
-  // or are explicitly invalidated via `invalidateRedisKeys`.
+  private readonly CART_TTL = 30 * 60; // 30 minutes
+  private readonly logger = new Logger(CartService.name);
   
   private readonly UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -138,18 +135,18 @@ export class CartService {
     
     // If the cart is missing from DB, recover by creating a fresh one.
     if (!cart) {
-      console.warn(`[Cart] Cart ${cartId} not found. Attempting to recover/create a new one.`);
+      this.logger.warn(`[Cart] Cart ${cartId} not found. Attempting to recover/create a new one.`);
       const recoverResponse = await this.getOrCreateCart(userId, sessionId);
       cart = recoverResponse.data;
       
       if (!cart) throw new NotFoundException('Unable to create or recover cart');
-      console.log(`[Cart] Recovered to new cart: ${cart.id}`);
+      this.logger.debug(`[Cart] Recovered to new cart: ${cart.id}`);
     }
 
     // If the cart has been converted, attempt to create/recover a fresh cart
     let replacedCartId: string | undefined = undefined;
     if (cart?.status === 'CONVERTED') {
-      console.warn(`[Cart] Cart ${cart.id} is CONVERTED. Creating a fresh cart for operation.`);
+      this.logger.warn(`[Cart] Cart ${cart.id} is CONVERTED. Creating a fresh cart for operation.`);
       const recoverResponse = await this.getOrCreateCart(userId, sessionId, cartId);
       const newCart = recoverResponse?.data;
       if (!newCart) {
@@ -157,7 +154,7 @@ export class CartService {
       }
       replacedCartId = cart.id;
       cart = newCart;
-      console.log(`[Cart] Replaced converted cart ${replacedCartId} with new cart ${cart!.id}`);
+      this.logger.debug(`[Cart] Replaced converted cart ${replacedCartId} with new cart ${cart!.id}`);
     }
 
     // Guest request against a user-owned cart should also recover to a fresh guest cart.
@@ -165,14 +162,14 @@ export class CartService {
       const originalCartId = cart.id;
       cart = await this.createCart({ sessionId });
       replacedCartId = originalCartId;
-      console.log(`[Cart] Recovered guest cart from user cart ${originalCartId} -> ${cart!.id}`);
+      this.logger.debug(`[Cart] Recovered guest cart from user cart ${originalCartId} -> ${cart!.id}`);
     }
 
     if (!cart?.userId && cart?.sessionId && sessionId && cart.sessionId !== sessionId) {
       const originalCartId = cart.id;
       cart = await this.createCart({ sessionId });
       replacedCartId = originalCartId;
-      console.log(`[Cart] Recovered guest cart from stale session ${originalCartId} -> ${cart!.id}`);
+      this.logger.debug(`[Cart] Recovered guest cart from stale session ${originalCartId} -> ${cart!.id}`);
     }
 
     if (cart?.userId && userId && cart.userId !== userId) throw new ForbiddenException('Forbidden');
@@ -195,12 +192,12 @@ export class CartService {
 
         if (existingItemTx) {
           const newQty = existingItemTx.quantity + quantity;
-          if (variantTx.inventoryQuantity < newQty) {
+          if (this.isStockExceeded(variantTx.inventoryPolicy, variantTx.inventoryQuantity, newQty)) {
             throw new BadRequestException(`Product ${variantTx.title} has insufficient stock. Remaining: ${variantTx.inventoryQuantity}`);
           }
           await tx.cartItem.update({ where: { id: existingItemTx.id }, data: { quantity: newQty } });
         } else {
-          if (variantTx.inventoryQuantity < quantity) {
+          if (this.isStockExceeded(variantTx.inventoryPolicy, variantTx.inventoryQuantity, quantity)) {
             throw new BadRequestException(`Insufficient stock. Remaining: ${variantTx.inventoryQuantity}`);
           }
           await tx.cartItem.create({
@@ -237,7 +234,9 @@ export class CartService {
     let cart = await this.prisma.cart.findUnique({ where: { id: cartId } });
     
     if (!cart) {
-      console.warn(`[Cart] Cart ${cartId} not found in update. Recovering...`);
+      this.logger.warn(
+        `[Cart] Cart ${cartId} not found in updateCartItem. Recovering to a fresh cart; item ${itemId} may not exist on the replacement cart.`,
+      );
       const recoverResponse = await this.getOrCreateCart(userId, sessionId);
       cart = recoverResponse.data;
       if (!cart) throw new NotFoundException('Cart not found');
@@ -254,22 +253,26 @@ export class CartService {
     const effectiveCartId = cart.id;
 
     if (quantity === 0) {
-      await this.prisma.cartItem.delete({ where: { id: itemId } });
+      const deleted = await this.prisma.cartItem.deleteMany({
+        where: { id: itemId, cartId: effectiveCartId },
+      });
+      if (deleted.count !== 1) throw new NotFoundException('Product not found in cart');
     } else {
-      const item = await this.prisma.cartItem.findUnique({
-        where: { id: itemId },
+      const item = await this.prisma.cartItem.findFirst({
+        where: { id: itemId, cartId: effectiveCartId },
         include: { variant: true },
       });
       if (!item) throw new NotFoundException('Product not found in cart');
 
-      if (item.variant.inventoryQuantity < quantity) {
+      if (this.isStockExceeded(item.variant.inventoryPolicy, item.variant.inventoryQuantity, quantity)) {
         throw new BadRequestException('Insufficient stock');
       }
 
-      await this.prisma.cartItem.update({
-        where: { id: itemId },
+      const updated = await this.prisma.cartItem.updateMany({
+        where: { id: itemId, cartId: effectiveCartId },
         data: { quantity },
       });
+      if (updated.count !== 1) throw new NotFoundException('Product not found in cart');
     }
 
     const updatedCart = await this.prisma.cart.findUnique({
@@ -291,9 +294,9 @@ export class CartService {
     if (!cart) {
       // If this is a ghost cart in Redis, remove all related Redis keys.
       try {
-        await this.invalidateRedisKeys({ id: cartId, sessionId: cartId });
+        await this.invalidateRedisKeys({ id: cartId });
       } catch (err) {
-        console.warn('[Cart] Failed to invalidate ghost cart redis keys', err instanceof Error ? err.message : String(err));
+        this.logger.warn('[Cart] Failed to invalidate ghost cart redis keys', err instanceof Error ? err.message : String(err));
       }
       return { success: true };
     }
@@ -330,7 +333,8 @@ export class CartService {
       throw new ForbiddenException('Forbidden');
     }
 
-    await this.prisma.cartItem.delete({ where: { id: itemId } });
+    const deleted = await this.prisma.cartItem.deleteMany({ where: { id: itemId, cartId } });
+    if (deleted.count !== 1) throw new NotFoundException('Product not found in cart');
 
     const updatedCart = await this.prisma.cart.findUnique({
       where: { id: cartId },
@@ -366,7 +370,10 @@ export class CartService {
         throw new ForbiddenException('Cannot merge a cart owned by another user');
       }
 
-      let userCartTx = await tx.cart.findFirst({ where: { userId } });
+      let userCartTx = await tx.cart.findFirst({
+        where: { userId },
+        orderBy: { updatedAt: 'desc' },
+      });
       if (!userCartTx) {
         userCartTx = await tx.cart.create({ data: { userId } });
       }
@@ -390,14 +397,14 @@ export class CartService {
 
         if (existing) {
           const newQty = existing.quantity + item.quantity;
-          if (variant && variant.inventoryQuantity < newQty) {
+          if (variant && this.isStockExceeded(variant.inventoryPolicy, variant.inventoryQuantity, newQty)) {
             throw new BadRequestException(`Product ${variant.title} has insufficient stock to merge. Remaining: ${variant.inventoryQuantity}`);
           }
           await tx.cartItem.update({ where: { id: existing.id }, data: { quantity: newQty } });
           // remove session item
           await tx.cartItem.delete({ where: { id: item.id } });
         } else {
-          if (variant && variant.inventoryQuantity < item.quantity) {
+          if (variant && this.isStockExceeded(variant.inventoryPolicy, variant.inventoryQuantity, item.quantity)) {
             throw new BadRequestException(`Product ${variant.title} has insufficient stock to merge. Remaining: ${variant.inventoryQuantity}`);
           }
           // move session item to user cart by changing cartId
@@ -419,7 +426,7 @@ export class CartService {
     try {
       await this.invalidateRedisKeys({ id: oldSessionId, sessionId: sessionCartSessionId });
     } catch (err) {
-      console.warn('[Cart] Error invalidating redis during merge', err instanceof Error ? err.message : String(err));
+      this.logger.warn('[Cart] Error invalidating redis during merge', err instanceof Error ? err.message : String(err));
     }
 
     const mergedCart = await this.prisma.cart.findUnique({ where: { id: mergedCartId }, include: this.getCartInclude() });
@@ -438,12 +445,39 @@ export class CartService {
 
   private async getCartByIdentifier(type: 'cartId' | 'userId' | 'sessionId', value: string) {
     const redisKey = `${this.CART_PREFIX}:${type}:${value}`;
-    
-    const cached = await this.redis.get(redisKey);
-    if (cached) return JSON.parse(cached);
 
     if (type === 'cartId' && !this.UUID_REGEX.test(value)) {
       return null;
+    }
+
+    const cached = await this.redis.get(redisKey);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        const freshMeta = await this.prisma.cart.findUnique({
+          where: { id: parsed.id },
+          select: { id: true, status: true, userId: true, sessionId: true, updatedAt: true },
+        });
+
+        if (!freshMeta) {
+          await this.redis.del(redisKey);
+          return null;
+        }
+
+        const cachedUpdatedAt = parsed.updatedAt ? new Date(parsed.updatedAt).getTime() : 0;
+        const freshUpdatedAt = freshMeta.updatedAt.getTime();
+        if (
+          parsed.status === freshMeta.status &&
+          parsed.userId === freshMeta.userId &&
+          parsed.sessionId === freshMeta.sessionId &&
+          cachedUpdatedAt === freshUpdatedAt
+        ) {
+          return parsed;
+        }
+      } catch (err) {
+        this.logger.warn(`Invalid cached cart payload for ${redisKey}: ${err instanceof Error ? err.message : String(err)}`);
+        await this.redis.del(redisKey);
+      }
     }
 
     const where = type === 'cartId' ? { id: value } : { [type]: value };
@@ -468,14 +502,18 @@ export class CartService {
 
   private async syncToRedis(dbCart: any) {
     const formatted = this.formatCart(dbCart);
+    if (!formatted) return formatted;
+
     const keys = [`${this.CART_PREFIX}:cartId:${dbCart.id}`];
-    
+
     if (dbCart.userId) keys.push(`${this.CART_PREFIX}:userId:${dbCart.userId}`);
     if (dbCart.sessionId) keys.push(`${this.CART_PREFIX}:sessionId:${dbCart.sessionId}`);
 
+    const pipeline = this.redis.pipeline();
     for (const key of keys) {
-      await this.redis.setex(key, this.CART_TTL, JSON.stringify(formatted));
+      pipeline.setex(key, this.CART_TTL, JSON.stringify(formatted));
     }
+    await pipeline.exec();
     return formatted;
   }
 
@@ -486,12 +524,14 @@ export class CartService {
     if (dbCartOrIds.userId) keys.push(`${this.CART_PREFIX}:userId:${dbCartOrIds.userId}`);
     if (dbCartOrIds.sessionId) keys.push(`${this.CART_PREFIX}:sessionId:${dbCartOrIds.sessionId}`);
     if (keys.length === 0) return;
-    for (const key of keys) {
-      try {
-        await this.redis.del(key);
-      } catch (err) {
-        console.warn('[Cart] Failed to invalidate redis key', key, err instanceof Error ? err.message : String(err));
+    try {
+      const pipeline = this.redis.pipeline();
+      for (const key of keys) {
+        pipeline.del(key);
       }
+      await pipeline.exec();
+    } catch (err) {
+      this.logger.warn(`[Cart] Failed to invalidate redis keys: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -512,7 +552,11 @@ export class CartService {
     };
   }
 
-  private getCartInclude(): any {
+  private isStockExceeded(inventoryPolicy: string, inventoryQuantity: number, requestedQuantity: number) {
+    return inventoryPolicy === 'DENY' && inventoryQuantity < requestedQuantity;
+  }
+
+  private getCartInclude(): Prisma.CartInclude {
     return {
       items: {
         include: {

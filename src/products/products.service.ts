@@ -1,9 +1,9 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { ProductQueryDto, ProductSortType } from './dto/product-query.dto';
-import { CreateProductDto, UpdateProductDto } from './dto/create-product.dto';
 import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
+import { CreateProductDto, UpdateProductDto } from './dto/create-product.dto';
+import { ProductQueryDto, ProductSortType } from './dto/product-query.dto';
 
 @Injectable()
 export class ProductsService {
@@ -12,36 +12,29 @@ export class ProductsService {
     private storageService: StorageService,
   ) {}
 
-  /**
-   * Lấy danh sách sản phẩm với các bộ lọc
-   */
   async findAll(query: ProductQueryDto, userRole?: string) {
-    const { 
-      page = 1, 
-      limit = 20, 
-      sort = ProductSortType.CREATED_DESC, 
-      q, 
-      categoryId, 
-      minPrice, 
-      maxPrice, 
-      tags, 
-      isFeatured, 
-      status 
+    const {
+      page = 1,
+      limit = 20,
+      sort = ProductSortType.CREATED_DESC,
+      q,
+      categoryId,
+      minPrice,
+      maxPrice,
+      tags,
+      isFeatured,
+      status,
     } = query;
     const skip = (page - 1) * limit;
 
     const where: Prisma.ProductWhereInput = {};
 
-    // 1. Phân quyền trạng thái
     if (userRole === 'ADMIN' || userRole === 'STAFF') {
-      if (status) {
-        where.status = status as any;
-      }
+      if (status) where.status = status as any;
     } else {
       where.status = 'ACTIVE';
     }
 
-    // 2. Tìm kiếm (Search)
     if (q) {
       where.OR = [
         { title: { contains: q, mode: 'insensitive' } },
@@ -50,35 +43,25 @@ export class ProductsService {
       ];
     }
 
-    // 3. Lọc theo danh mục
-    if (categoryId) {
-      where.categoryId = categoryId;
-    }
+    if (categoryId) where.categoryId = categoryId;
+    if (isFeatured !== undefined) where.isFeatured = isFeatured;
 
-    // 4. Lọc sản phẩm nổi bật
-    if (isFeatured !== undefined) {
-      where.isFeatured = isFeatured;
-    }
-
-    // 5. Lọc theo Tags
     if (tags) {
-      const tagList = tags.split(',').map(t => t.trim());
-      where.tags = { hasSome: tagList };
+      const tagList = tags.split(',').map(t => t.trim()).filter(Boolean);
+      if (tagList.length > 0) where.tags = { hasSome: tagList };
     }
 
-    // 6. Lọc theo giá (thông qua variants)
     if (minPrice !== undefined || maxPrice !== undefined) {
       where.variants = {
         some: {
           price: {
-            gte: minPrice || 0,
-            lte: maxPrice || 999999999,
+            ...(minPrice !== undefined && { gte: minPrice }),
+            ...(maxPrice !== undefined && { lte: maxPrice }),
           },
         },
       };
     }
 
-    // 7. Thực thi truy vấn
     const [products, total] = await Promise.all([
       this.prisma.product.findMany({
         where,
@@ -94,6 +77,7 @@ export class ProductsService {
             take: 5,
           },
           variants: {
+            orderBy: { position: 'asc' },
             take: 10,
             select: {
               id: true,
@@ -103,7 +87,16 @@ export class ProductsService {
               compareAtPrice: true,
               availableForSale: true,
               inventoryQuantity: true,
+              inventoryPolicy: true,
               selectedOptions: true,
+            },
+          },
+          options: {
+            orderBy: { position: 'asc' },
+            include: {
+              values: {
+                orderBy: { position: 'asc' },
+              },
             },
           },
         },
@@ -111,57 +104,43 @@ export class ProductsService {
       this.prisma.product.count({ where }),
     ]);
 
-    // 8. Transform data for frontend
     const mappedProducts = products.map(product => {
-      // Find min price from variants
       const prices = product.variants.map(v => Number(v.price));
-      const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
-      
+      const lowestPrice = prices.length > 0 ? Math.min(...prices) : 0;
+
       return {
         ...product,
         featuredImage: product.images[0] || null,
         priceRange: {
           minVariantPrice: {
-            amount: minPrice.toString(),
-            currencyCode: product.currencyCode || 'VND'
-          }
-        }
+            amount: lowestPrice.toString(),
+            currencyCode: product.currencyCode || 'VND',
+          },
+        },
       };
     });
 
-    // 8. Lấy số lượng thống kê cho Admin
-    let counts: any = null;
-    if (userRole === 'ADMIN' || userRole === 'STAFF') {
-      const [active, draft, archived] = await Promise.all([
-        this.prisma.product.count({ where: { status: 'ACTIVE' } }),
-        this.prisma.product.count({ where: { status: 'DRAFT' } }),
-        this.prisma.product.count({ where: { status: 'ARCHIVED' } }),
-      ]);
-      counts = { active, draft, archived };
-    }
+    const counts = userRole === 'ADMIN' || userRole === 'STAFF'
+      ? await this.getStatusCounts()
+      : null;
 
+    const totalPages = Math.ceil(total / limit);
     const result: any = {
       data: mappedProducts,
       pagination: {
         total,
         page,
         limit,
-        totalPages: Math.ceil(total / limit),
-        hasNext: page < Math.ceil(total / limit),
+        totalPages,
+        hasNext: page < totalPages,
         hasPrev: page > 1,
       },
     };
 
-    if (counts) {
-      result.counts = counts;
-    }
-
+    if (counts) result.counts = counts;
     return result;
   }
 
-  /**
-   * Lấy chi tiết sản phẩm theo Handle (Slug)
-   */
   async findOneByHandle(handle: string) {
     const product = await this.prisma.product.findFirst({
       where: { handle, status: 'ACTIVE', availableForSale: true },
@@ -195,16 +174,11 @@ export class ProductsService {
       },
     });
 
-    if (!product) {
-      throw new NotFoundException('Sản phẩm không tồn tại');
-    }
-
+    if (!product) throw new NotFoundException('Product not found');
     return product;
   }
 
-  /**
-   * Lấy chi tiết sản phẩm theo ID
-   */
+  // Admin/detail lookup by id intentionally does not filter status.
   async findOne(id: string) {
     const product = await this.prisma.product.findUnique({
       where: { id },
@@ -234,16 +208,10 @@ export class ProductsService {
       },
     });
 
-    if (!product) {
-      throw new NotFoundException('Sản phẩm không tồn tại');
-    }
-
+    if (!product) throw new NotFoundException('Product not found');
     return product;
   }
 
-  /**
-   * Tạo sản phẩm mới
-   */
   async create(dto: CreateProductDto) {
     const { images, options, variants, tags, categoryId, ...rest } = dto;
 
@@ -263,7 +231,7 @@ export class ProductsService {
         tags: tags || [],
         category: categoryId ? { connect: { id: categoryId } } : undefined,
         images: images ? {
-          create: images.map(img => ({ ...img }))
+          create: images.map(img => ({ ...img })),
         } : undefined,
         options: options ? {
           create: options.map(opt => ({
@@ -272,88 +240,48 @@ export class ProductsService {
             values: {
               create: opt.values.map((val, idx) => ({
                 name: val,
-                position: idx
-              }))
-            }
-          }))
+                position: idx,
+              })),
+            },
+          })),
         } : undefined,
         variants: variants ? {
           create: variants.map(v => ({
             ...v,
-            selectedOptions: v.selectedOptions || []
-          }))
-        } : undefined
+            selectedOptions: v.selectedOptions || [],
+          })),
+        } : undefined,
       },
       include: {
         images: true,
         variants: true,
         options: {
-          include: { values: true }
-        }
+          include: { values: true },
+        },
       },
     });
   }
 
-  /**
-   * Cập nhật sản phẩm
-   */
   async update(id: string, dto: UpdateProductDto) {
     const { images, options, variants, tags, categoryId, ...rest } = dto;
 
-    // 1. Tìm sản phẩm hiện tại
     const existingProduct = await this.prisma.product.findUnique({
       where: { id },
       include: { images: true, variants: true },
     });
 
-    if (!existingProduct) {
-      throw new NotFoundException(`Product with ID ${id} not found`);
-    }
+    if (!existingProduct) throw new NotFoundException(`Product with ID ${id} not found`);
 
-    // 2. Xử lý đồng bộ ảnh trên MinIO
-    if (images) {
-      const newUrls = images.map(img => img.url);
-      const imagesToDelete = existingProduct.images.filter(img => !newUrls.includes(img.url));
-      
-      if (imagesToDelete.length > 0) {
-        await Promise.all(imagesToDelete.map(img => this.storageService.deleteFile(img.url)));
-      }
-    }
+    const imagesToDelete = images
+      ? existingProduct.images.filter(img => !images.map(newImage => newImage.url).includes(img.url))
+      : [];
 
-    // 3. Kiểm tra SKU (nếu có update variants)
     if (variants && Array.isArray(variants)) {
-      const incomingSkus = variants
-        .map(v => v.sku?.trim())
-        .filter((sku): sku is string => !!sku);
-      
-      const uniqueSkus = new Set(incomingSkus);
-      if (incomingSkus.length !== uniqueSkus.size) {
-        throw new BadRequestException('Mã SKU không được trùng lặp trong cùng một sản phẩm');
-      }
-
-      if (incomingSkus.length > 0) {
-        const incomingIds = variants
-          .map(v => v.id)
-          .filter((id): id is string => !!id);
-
-        const duplicateSkus = await this.prisma.productVariant.findMany({
-          where: {
-            sku: { in: incomingSkus },
-            id: { notIn: incomingIds }
-          },
-          select: { sku: true }
-        });
-
-        if (duplicateSkus.length > 0) {
-          throw new BadRequestException(`Các mã SKU sau đã được sử dụng ở sản phẩm khác: ${duplicateSkus.map(v => v.sku).join(', ')}`);
-        }
-      }
+      this.validateIncomingVariantSkus(variants);
     }
 
-    // 4. Thực hiện update trong Transaction
-    return this.prisma.$transaction(async (tx) => {
-      // Cập nhật thông tin cơ bản và ảnh
-      const updatedProduct = await tx.product.update({
+    const updatedProduct = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.product.update({
         where: { id },
         data: {
           title: rest.title,
@@ -371,210 +299,180 @@ export class ProductsService {
           category: categoryId ? { connect: { id: categoryId } } : undefined,
           images: images ? {
             deleteMany: {},
-            create: images.map(img => ({ ...img }))
+            create: images.map(img => ({ ...img })),
           } : undefined,
         },
-        include: { images: true, variants: true, options: { include: { values: true } } }
+        include: { images: true, variants: true, options: { include: { values: true } } },
       });
 
-      // Cập nhật variants (nếu có)
       if (variants && Array.isArray(variants)) {
-        const existingVariantIds = existingProduct.variants.map(v => v.id);
-        const incomingVariantIds = variants.filter(v => v.id).map(v => v.id);
-
-        // Xóa variant thừa
-        const idsToDelete = existingVariantIds.filter(id => !incomingVariantIds.includes(id));
-        if (idsToDelete.length > 0) {
-          // Chỉ xóa nếu chưa có order
-          const inOrders = await tx.orderItem.findMany({
-            where: { variantId: { in: idsToDelete } },
-            select: { variantId: true }
-          });
-          const orderVariantIds = inOrders.map(oi => oi.variantId);
-          const safeToDelete = idsToDelete.filter(id => !orderVariantIds.includes(id));
-          if (safeToDelete.length > 0) {
-            await tx.productVariant.deleteMany({ where: { id: { in: safeToDelete } } });
-          }
-        }
-
-        // Cập nhật hoặc Tạo mới từng variant
-        for (const [index, v] of variants.entries()) {
-          const variantData = {
-            title: v.title,
-            sku: (v.sku && typeof v.sku === 'string' && v.sku.trim() !== '') ? v.sku.trim() : null,
-            price: v.price,
-            compareAtPrice: v.compareAtPrice || null,
-            inventoryQuantity: v.inventoryQuantity || 0,
-            position: index,
-            selectedOptions: v.selectedOptions || []
-          };
-
-          if (v.id && existingVariantIds.includes(v.id)) {
-            await tx.productVariant.update({ where: { id: v.id }, data: variantData });
-          } else {
-            await tx.productVariant.create({ data: { ...variantData, productId: id } });
-          }
-        }
+        await this.assertVariantSkusAvailable(tx, variants);
+        await this.syncVariants(tx, id, existingProduct.variants, variants);
       }
 
-      return updatedProduct;
+      return updated;
     });
+
+    if (imagesToDelete.length > 0) {
+      await Promise.allSettled(imagesToDelete.map(img => this.storageService.deleteFile(img.url)));
+    }
+
+    return updatedProduct;
   }
 
-  /**
-   * Xóa sản phẩm
-   */
   async remove(id: string) {
     const product = await this.prisma.product.findUnique({
       where: { id },
       include: { images: true },
     });
 
-    if (!product) {
-      throw new NotFoundException(`Product with ID ${id} not found`);
+    if (!product) throw new NotFoundException(`Product with ID ${id} not found`);
+
+    const orderItemCount = await this.prisma.orderItem.count({ where: { productId: id } });
+    if (orderItemCount > 0) {
+      return this.prisma.product.update({
+        where: { id },
+        data: { status: 'ARCHIVED', availableForSale: false },
+      });
     }
 
-    // Xóa tất cả ảnh trên MinIO
+    const deletedProduct = await this.prisma.product.delete({ where: { id } });
+
     if (product.images && product.images.length > 0) {
-      const deletePromises = product.images.map(img => this.storageService.deleteFile(img.url));
-      await Promise.all(deletePromises);
+      await Promise.allSettled(product.images.map(img => this.storageService.deleteFile(img.url)));
     }
 
-    return this.prisma.product.delete({
-      where: { id },
-    });
+    return deletedProduct;
   }
 
-  /**
-   * Lấy danh sách variant của sản phẩm
-   */
   async getVariants(productId: string) {
     const product = await this.prisma.product.findUnique({
       where: { id: productId },
       include: {
         variants: {
           orderBy: { position: 'asc' },
-          include: { images: true }
-        }
-      }
+          include: { images: true },
+        },
+      },
     });
 
-    if (!product) {
-      throw new NotFoundException('Sản phẩm không tồn tại');
-    }
-
+    if (!product) throw new NotFoundException('Product not found');
     return product.variants;
   }
 
-  /**
-   * Cập nhật danh sách variant của sản phẩm (Sync logic)
-   */
   async updateVariants(productId: string, variants: any[]) {
-    
     if (!Array.isArray(variants)) {
-      throw new BadRequestException('Dữ liệu variants phải là một mảng');
+      throw new BadRequestException('Variants payload must be an array');
     }
 
-    // 1. Kiểm tra sản phẩm
     const product = await this.prisma.product.findUnique({
       where: { id: productId },
-      include: { variants: true }
+      include: { variants: true },
     });
 
-    if (!product) {
-      throw new NotFoundException('Sản phẩm không tồn tại');
-    }
+    if (!product) throw new NotFoundException('Product not found');
 
-    // 2. Kiểm tra trùng SKU trong danh sách gửi lên
+    this.validateIncomingVariantSkus(variants);
+
+    return this.prisma.$transaction(async (tx) => {
+      await this.assertVariantSkusAvailable(tx, variants);
+      return this.syncVariants(tx, productId, product.variants, variants);
+    });
+  }
+
+  private validateIncomingVariantSkus(variants: any[]) {
     const incomingSkus = variants
       .map(v => v.sku?.trim())
       .filter((sku): sku is string => !!sku);
 
     const uniqueSkus = new Set(incomingSkus);
     if (incomingSkus.length !== uniqueSkus.size) {
-      throw new BadRequestException('Mã SKU không được trùng lặp trong cùng một sản phẩm');
+      throw new BadRequestException('Duplicate SKUs are not allowed within the same product');
     }
-
-    // 3. Kiểm tra SKU đã tồn tại ở sản phẩm khác chưa
-    if (incomingSkus.length > 0) {
-      const incomingIds = variants
-        .map(v => v.id)
-        .filter((id): id is string => !!id);
-
-      const duplicateSkus = await this.prisma.productVariant.findMany({
-        where: {
-          sku: { in: incomingSkus },
-          id: { notIn: incomingIds } // Loại trừ các variant đang được update
-        },
-        select: { sku: true }
-      });
-
-      if (duplicateSkus.length > 0) {
-        const existingSkus = duplicateSkus.map(v => v.sku).join(', ');
-        throw new BadRequestException(`Các mã SKU sau đã được sử dụng ở sản phẩm khác: ${existingSkus}`);
-      }
-    }
-
-    const existingIds = product.variants.map(v => v.id);
-    const incomingIds = variants.filter(v => v.id).map(v => v.id);
-
-    return this.prisma.$transaction(async (tx) => {
-      // 3. Xóa các variant không còn trong danh sách gửi lên
-      const idsToDelete = existingIds.filter(id => !incomingIds.includes(id));
-      if (idsToDelete.length > 0) {
-        const inOrders = await tx.orderItem.findMany({
-          where: { variantId: { in: idsToDelete } },
-          select: { variantId: true }
-        });
-        const orderVariantIds = inOrders.map(oi => oi.variantId);
-        const safeToDelete = idsToDelete.filter(id => !orderVariantIds.includes(id));
-
-        if (safeToDelete.length > 0) {
-          await tx.productVariant.deleteMany({
-            where: { id: { in: safeToDelete } }
-          });
-        }
-      }
-
-      // 4. Update hoặc Create từng variant
-      const results: any[] = [];
-      for (const [index, v] of variants.entries()) {
-        const variantData = {
-          title: v.title,
-          sku: (v.sku && typeof v.sku === 'string' && v.sku.trim() !== '') ? v.sku.trim() : null,
-          price: v.price,
-          compareAtPrice: v.compareAtPrice || null,
-          inventoryQuantity: v.inventoryQuantity || 0,
-          position: index,
-          selectedOptions: v.selectedOptions || []
-        };
-
-        if (v.id && existingIds.includes(v.id)) {
-          // Update existing
-          const updated = await tx.productVariant.update({
-            where: { id: v.id },
-            data: variantData
-          });
-          results.push(updated);
-        } else {
-          // Create new
-          const created = await tx.productVariant.create({
-            data: {
-              ...variantData,
-              productId
-            }
-          });
-          results.push(created);
-        }
-      }
-
-      return results;
-    });
   }
 
-  /**
-   * Chiến lược sắp xếp
-   */
+  private async assertVariantSkusAvailable(tx: Prisma.TransactionClient, variants: any[]) {
+    const incomingSkus = variants
+      .map(v => v.sku?.trim())
+      .filter((sku): sku is string => !!sku);
+
+    if (incomingSkus.length === 0) return;
+
+    const incomingIds = variants
+      .map(v => v.id)
+      .filter((id): id is string => !!id);
+
+    const duplicateSkus = await tx.productVariant.findMany({
+      where: {
+        sku: { in: incomingSkus },
+        id: { notIn: incomingIds },
+      },
+      select: { sku: true },
+    });
+
+    if (duplicateSkus.length > 0) {
+      throw new BadRequestException(
+        `The following SKUs are already used by another product: ${duplicateSkus.map(v => v.sku).join(', ')}`,
+      );
+    }
+  }
+
+  private async syncVariants(
+    tx: Prisma.TransactionClient,
+    productId: string,
+    existingVariants: Array<{ id: string }>,
+    variants: any[],
+  ) {
+    const existingIds = existingVariants.map(v => v.id);
+    const incomingIds = variants.filter(v => v.id).map(v => v.id);
+    const idsToDelete = existingIds.filter(id => !incomingIds.includes(id));
+
+    if (idsToDelete.length > 0) {
+      const inOrders = await tx.orderItem.findMany({
+        where: { variantId: { in: idsToDelete } },
+        select: { variantId: true },
+      });
+      const orderVariantIds = inOrders.map(oi => oi.variantId);
+      const safeToDelete = idsToDelete.filter(id => !orderVariantIds.includes(id));
+
+      if (safeToDelete.length > 0) {
+        await tx.productVariant.deleteMany({ where: { id: { in: safeToDelete } } });
+      }
+    }
+
+    return Promise.all(variants.map((v, index) => {
+      const variantData = {
+        title: v.title,
+        sku: (v.sku && typeof v.sku === 'string' && v.sku.trim() !== '') ? v.sku.trim() : null,
+        price: v.price,
+        compareAtPrice: v.compareAtPrice || null,
+        inventoryQuantity: v.inventoryQuantity || 0,
+        position: index,
+        selectedOptions: v.selectedOptions || [],
+      };
+
+      if (v.id && existingIds.includes(v.id)) {
+        return tx.productVariant.update({ where: { id: v.id }, data: variantData });
+      }
+
+      return tx.productVariant.create({ data: { ...variantData, productId } });
+    }));
+  }
+
+  private async getStatusCounts() {
+    const statusCounts = await this.prisma.product.groupBy({
+      by: ['status'],
+      _count: { _all: true },
+    });
+
+    const counts = { active: 0, draft: 0, archived: 0 };
+    for (const row of statusCounts) {
+      counts[String(row.status).toLowerCase()] = row._count._all;
+    }
+
+    return counts;
+  }
+
   private getSortStrategy(sort: ProductSortType): Prisma.ProductOrderByWithRelationInput {
     switch (sort) {
       case ProductSortType.TITLE_ASC:
@@ -583,6 +481,8 @@ export class ProductsService {
         return { title: 'desc' };
       case ProductSortType.CREATED_ASC:
         return { createdAt: 'asc' };
+      case ProductSortType.UPDATED_DESC:
+        return { updatedAt: 'desc' };
       case ProductSortType.CREATED_DESC:
       default:
         return { createdAt: 'desc' };
