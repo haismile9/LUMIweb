@@ -2,7 +2,7 @@
 
 import { PlusCircleIcon } from 'lucide-react';
 import { Product, ProductVariant } from '@/lib/api/types';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Button, ButtonProps } from '../ui/button';
 import { useSelectedVariant } from '@/components/products/variant-selector';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -11,7 +11,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Loader } from '../ui/loader';
 import { useCartStore } from '@/store/cart-store';
 import { useAddCartItem } from '@/hooks/use-cart-query';
-import { extractProductId, transformCartResponse } from '@/lib/cart-utils';
+import { extractProductId } from '@/lib/cart-utils';
 import { toast } from 'sonner';
 import { getShopifyProductId } from '@/lib/api/utils';
 
@@ -39,6 +39,19 @@ const getBaseProductVariant = (product: Product): ProductVariant => {
   };
 };
 
+const isVariantPurchasable = (product: Product, variant: ProductVariant) => {
+  if (product.availableForSale === false || variant.availableForSale === false) return false;
+
+  if (variant.inventoryPolicy === 'CONTINUE') return true;
+  if (variant.inventoryPolicy === 'DENY') return (variant.inventoryQuantity ?? 0) > 0;
+
+  return variant.inventoryQuantity == null || variant.inventoryQuantity > 0;
+};
+
+const getDefaultPurchasableVariant = (product: Product) => {
+  return product.variants.find(variant => isVariantPurchasable(product, variant));
+};
+
 export function AddToCartButton({
   product,
   selectedVariant,
@@ -54,7 +67,8 @@ export function AddToCartButton({
   const resolvedVariant = useMemo(() => {
     if (selectedVariant) return selectedVariant;
     if (product.variants.length === 0) return getBaseProductVariant(product);
-    if (product.variants.length === 1) return product.variants[0];
+    if (product.variants.length === 1) return isVariantPurchasable(product, product.variants[0]) ? product.variants[0] : undefined;
+    if (!product.options?.length) return getDefaultPurchasableVariant(product);
     return undefined;
   }, [selectedVariant, product]);
 
@@ -169,7 +183,9 @@ export function AddToCart({
 
   const resolvedVariant = useMemo(() => {
     if (hasNoVariants) return getBaseProductVariant(product);
-    if (!isTargetingProduct && !defaultVariantId) return undefined;
+    if (!isTargetingProduct && !defaultVariantId) {
+      return product.options?.length ? undefined : getDefaultPurchasableVariant(product);
+    }
     return variants.find(variant => variant.id === selectedVariantId);
   }, [hasNoVariants, product, isTargetingProduct, defaultVariantId, variants, selectedVariantId]);
 
