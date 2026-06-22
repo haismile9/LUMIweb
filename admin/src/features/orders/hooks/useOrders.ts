@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ordersAPI } from '@/lib/api';
+import { ordersAPI } from '@/features/orders/services/ordersApi';
 import { message } from 'antd';
 
 export function useOrdersQuery({ page, limit, search, status }: {

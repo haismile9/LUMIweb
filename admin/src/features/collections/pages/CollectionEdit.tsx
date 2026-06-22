@@ -25,7 +25,7 @@ import {
   PlusOutlined,
   CloseOutlined,
 } from '@ant-design/icons';
-import { productsAPI } from '@/lib/api';
+import { productsAPI } from '@/features/products/services/productsApi';
 import {
   useCollectionDetailQuery,
   useUpdateCollectionMutation,

@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { categoriesAPI } from '@/lib/api';
+import { categoriesAPI } from '@/features/categories/services/categoriesApi';
 import { toast } from 'sonner';
 
 export function useCategoriesQuery() {

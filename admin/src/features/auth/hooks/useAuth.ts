@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { authAPI } from '@/lib/api';
+import { authAPI } from '@/features/auth/services/authApi';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useNavigate } from 'react-router-dom';
 import { notification } from 'antd';
@@ -13,7 +13,7 @@ export function useLoginMutation() {
   const mutation = useMutation({
     mutationFn: (values: LoginFormValues) => authAPI.login(values),
     onSuccess: (data: any) => {
-      setCredentials({ user: data.user });
+      setCredentials({ user: data.user, accessToken: data.accessToken });
       
       api.success({
         message: 'Đăng nhập thành công!',

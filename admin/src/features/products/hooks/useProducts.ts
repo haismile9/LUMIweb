@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { productsAPI } from '@/lib/api';
+import { productsAPI } from '@/features/products/services/productsApi';
 import { toast } from 'sonner';
 
 export function useProductsQuery(params: {

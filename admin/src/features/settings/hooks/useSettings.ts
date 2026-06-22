@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { settingsAPI } from '@/lib/api';
+import { settingsAPI } from '@/features/settings/services/settingsApi';
 import { message } from 'antd';
 
 export function useSettingsQuery() {

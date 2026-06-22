@@ -2,7 +2,7 @@ import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { useEffect, type ReactNode, lazy, Suspense, useState } from 'react';
 import { useAuthStore } from './store/useAuthStore';
 import { Spin } from 'antd';
-import { authAPI } from './lib/api';
+import { authAPI } from '@/features/auth/services/authApi';
 import DashboardLayout from './layouts/DashboardLayout';
 
 const Login = lazy(() => import('./features/auth/pages/Login'));
@@ -38,6 +38,17 @@ function ProtectedRoute({ children }: { children?: ReactNode }) {
   useEffect(() => {
     const checkAuth = async () => {
       try {
+        const { accessToken } = useAuthStore.getState();
+        if (!accessToken) {
+          const { refreshAccessToken } = await import('./lib/axios');
+          const refreshed = await refreshAccessToken();
+          if (!refreshed) {
+            useAuthStore.getState().logout();
+            setIsChecking(false);
+            return;
+          }
+        }
+
         const userData = await authAPI.getMe();
         if (userData) {
           const resolvedUser = (userData as any).data || userData;

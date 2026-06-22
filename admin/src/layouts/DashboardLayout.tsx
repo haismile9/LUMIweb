@@ -14,7 +14,7 @@ import {
   Tag,
   Truck
 } from 'lucide-react';
-import { authAPI } from '../lib/api';
+import { authAPI } from '@/features/auth/services/authApi';
 import { Breadcrumb, Avatar, Dropdown, Badge, message } from 'antd';
 import { 
   BellOutlined, 

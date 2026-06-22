@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Table, Button, Input, InputNumber, Space, Typography, message, Card } from 'antd';
 import { DeleteOutlined, PlusOutlined, SaveOutlined } from '@ant-design/icons';
-import { productsAPI } from '@/lib/api';
+import { productsAPI } from '@/features/products/services/productsApi';
 
 const { Text } = Typography;
 

@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { reviewsAPI } from '@/lib/api';
+import { reviewsAPI } from '@/features/reviews/services/reviewsApi';
 import { message } from 'antd';
 
 export function useReviewsQuery(statusFilter?: string) {

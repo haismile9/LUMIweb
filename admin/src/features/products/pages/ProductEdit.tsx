@@ -25,7 +25,10 @@ import {
   SaveOutlined,
 } from '@ant-design/icons';
 import type { UploadFile, UploadProps } from 'antd';
-import { productsAPI, categoriesAPI, getImageUrl, storageAPI } from '@/lib/api';
+import { productsAPI } from '@/features/products/services/productsApi';
+import { categoriesAPI } from '@/features/categories/services/categoriesApi';
+import { getImageUrl } from '@/lib/axios';
+import { storageAPI } from '@/features/storage/services/storageApi';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;

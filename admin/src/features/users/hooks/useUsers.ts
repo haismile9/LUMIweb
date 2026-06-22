@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { usersAPI } from '@/lib/api';
+import { usersAPI } from '@/features/users/services/usersApi';
 import { message } from 'antd';
 
 export function useUsersQuery({ page, limit, search, roleFilter }: {

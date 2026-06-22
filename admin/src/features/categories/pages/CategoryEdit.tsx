@@ -17,7 +17,7 @@ import {
   SaveOutlined,
   DeleteOutlined,
 } from '@ant-design/icons';
-import { categoriesAPI } from '@/lib/api';
+import { categoriesAPI } from '@/features/categories/services/categoriesApi';
 
 const { Title } = Typography;
 const { TextArea } = Input;

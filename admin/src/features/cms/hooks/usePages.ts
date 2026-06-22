@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { pagesAPI } from '@/lib/api';
+import { pagesAPI } from '@/features/cms/services/pagesApi';
 import { message } from 'antd';
 
 interface PagesQueryParams {

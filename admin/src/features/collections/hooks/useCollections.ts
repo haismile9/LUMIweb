@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { collectionsAPI } from '@/lib/api';
+import { collectionsAPI } from '@/features/collections/services/collectionsApi';
 import { message } from 'antd';
 
 export function useCollectionsQuery() {

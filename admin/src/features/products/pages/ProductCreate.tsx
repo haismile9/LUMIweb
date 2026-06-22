@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { Form, Input, InputNumber, Select, Upload, Switch, Space, Button, Card, Alert } from 'antd';
 import type { FormProps, UploadFile, UploadProps } from 'antd';
 import { PlusOutlined, InboxOutlined, DeleteOutlined } from '@ant-design/icons';
-import { productsAPI, categoriesAPI, storageAPI } from '@/lib/api';
+import { productsAPI } from '@/features/products/services/productsApi';
+import { categoriesAPI } from '@/features/categories/services/categoriesApi';
+import { storageAPI } from '@/features/storage/services/storageApi';
 import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 

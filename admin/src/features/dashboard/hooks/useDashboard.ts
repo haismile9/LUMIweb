@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { statsAPI } from '@/lib/api';
+import { statsAPI } from '@/features/dashboard/services/statsApi';
 
 export function useDashboardStatsQuery(period: 'weekly' | 'monthly') {
   return useQuery({

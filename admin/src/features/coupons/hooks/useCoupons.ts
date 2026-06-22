@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { couponsAPI } from '@/lib/api';
+import { couponsAPI } from '@/features/coupons/services/couponsApi';
 import { toast } from 'sonner';
 import { message } from 'antd';
 

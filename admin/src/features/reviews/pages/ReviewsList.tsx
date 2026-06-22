@@ -22,7 +22,7 @@ import {
   ShoppingCartOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import { IMAGE_BASE_URL } from '@/lib/api';
+import { IMAGE_BASE_URL } from '@/lib/axios';
 import {
   useReviewsQuery,
   useModerateReviewMutation,

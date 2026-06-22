@@ -121,7 +121,7 @@ export default function CollectionsList() {
       render: (_, record) => (
         <Space size="small">
           <Tooltip title="Chỉnh sửa">
-            <Link to={`/collections/edit/${record.id}`}>
+            <Link to={`/collections/${record.id}/edit`}>
               <Button type="text" icon={<EditOutlined />} />
             </Link>
           </Tooltip>
@@ -149,7 +149,7 @@ export default function CollectionsList() {
           </Title>
           <Text type="secondary">Quản lý các bộ sưu tập sản phẩm</Text>
         </div>
-        <Link to="/collections/create">
+        <Link to="/collections/new">
           <Button type="primary" icon={<PlusOutlined />}>
             Tạo bộ sưu tập
           </Button>

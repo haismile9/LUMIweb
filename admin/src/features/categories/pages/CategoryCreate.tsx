@@ -16,7 +16,8 @@ import {
   SaveOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
-import { categoriesAPI, storageAPI } from '@/lib/api';
+import { categoriesAPI } from '@/features/categories/services/categoriesApi';
+import { storageAPI } from '@/features/storage/services/storageApi';
 import type { UploadFile, UploadProps } from 'antd';
 
 const { Title } = Typography;

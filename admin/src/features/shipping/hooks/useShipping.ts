@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { shippingMethodsAPI } from '@/lib/api';
+import { shippingMethodsAPI } from '@/features/shipping/services/shippingApi';
 import { message } from 'antd';
 
 export function useShippingMethodsQuery() {
