@@ -48,10 +48,13 @@ export class AuthController {
       throw new UnauthorizedException('Bạn không có quyền truy cập vào trang quản trị');
     }
 
-    this.setTokenCookies(res, result.accessToken, result.refreshToken, result.rtExpiresAt);
+    this.setAdminTokenCookies(res, result.refreshToken, result.rtExpiresAt);
     if (sessionCartId) {
       res.clearCookie('session_cart_id', { path: '/' });
     }
+
+    // Xóa lumi_at (tránh trường hợp còn lưu từ trước)
+    res.clearCookie('lumi_at', { path: '/' });
 
     return result;
   }
@@ -139,6 +142,28 @@ export class AuthController {
     return { success: true };
   }
 
+  @Public()
+  @Post('admin/refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Lấy Access Token mới bằng Refresh Token cho Admin' })
+  async adminRefresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const refreshToken = req.cookies['lumi_rt'];
+    if (!refreshToken) throw new UnauthorizedException('Refresh token missing');
+
+    const userAgent = req.headers['user-agent'] ?? 'unknown';
+    const ip = req.ip ?? 'unknown';
+
+    const { accessToken, refreshToken: newRefreshToken, rtExpiresAt } =
+      await this.authService.refreshTokens(refreshToken, userAgent, ip);
+
+    this.setAdminTokenCookies(res, newRefreshToken, rtExpiresAt);
+    
+    return { success: true, accessToken };
+  }
+
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Đăng xuất tài khoản' })
@@ -163,7 +188,14 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.logout(req, res);
+    const refreshToken = req.cookies['lumi_rt'];
+    if (refreshToken) await this.authService.logout(refreshToken);
+
+    res.clearCookie('lumi_at', { path: '/' });
+    res.clearCookie('lumi_rt', { path: '/api/auth/admin/refresh' });
+    res.clearCookie('session_cart_id', { path: '/' });
+
+    return { success: true, message: 'Đăng xuất thành công' };
   }
 
   @Get('sessions')
@@ -243,6 +275,22 @@ export class AuthController {
       secure: isProduction,
       sameSite: isProduction ? 'strict' : 'lax',
       path: '/api/auth/refresh',
+      maxAge: rtExpiresAt.getTime() - Date.now(),
+    });
+  }
+
+  private setAdminTokenCookies(
+    res: Response,
+    refreshToken: string,
+    rtExpiresAt: Date,
+  ) {
+    const isProduction = process.env.NODE_ENV === 'production';
+
+    res.cookie('lumi_rt', refreshToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: isProduction ? 'strict' : 'lax',
+      path: '/api/auth/admin/refresh',
       maxAge: rtExpiresAt.getTime() - Date.now(),
     });
   }
