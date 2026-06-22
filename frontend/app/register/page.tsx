@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -70,23 +69,9 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-12" style={{ backgroundColor: '#1800ad' }}>
-      <Card className="w-full max-w-5xl overflow-hidden border-0 shadow-2xl">
-        <div className="grid md:grid-cols-2">
-          <div className="hidden md:block min-h-[640px] bg-white p-4 md:p-5">
-            <div className="relative h-full overflow-hidden rounded-3xl"> 
-              <Image
-                src="/Banner_register.jpg"
-                alt="LUMI Eyewear"
-                fill
-                className="object-cover"
-                priority
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
-            </div>
-          </div>
-
-          <div className="bg-white p-6 md:p-10">
-            <CardHeader className="space-y-1 px-0 pt-0">
+      <Card className="w-full max-w-md overflow-hidden border-0 shadow-2xl">
+        <div className="bg-white p-6 md:p-10">
+          <CardHeader className="space-y-1 px-0 pt-0">
               <CardTitle className="text-2xl font-bold text-center">Đăng ký tài khoản</CardTitle>
               <CardDescription className="text-center">
                 Tạo tài khoản mới để bắt đầu mua sắm
@@ -105,7 +90,7 @@ export default function RegisterPage() {
                     id="name"
                     name="name"
                     type="text"
-                    placeholder="Nguyễn Văn A"
+                    placeholder="Nhập họ và tên"
                     value={formData.name}
                     onChange={handleChange}
                     disabled={loading}
@@ -117,7 +102,7 @@ export default function RegisterPage() {
                     id="email"
                     name="email"
                     type="email"
-                    placeholder="email@example.com"
+                    placeholder="Nhập email"
                     value={formData.email}
                     onChange={handleChange}
                     required
@@ -130,7 +115,7 @@ export default function RegisterPage() {
                     id="password"
                     name="password"
                     type="password"
-                    placeholder="••••••••"
+                    placeholder="Nhập mật khẩu"
                     value={formData.password}
                     onChange={handleChange}
                     required
@@ -145,7 +130,7 @@ export default function RegisterPage() {
                     id="confirmPassword"
                     name="confirmPassword"
                     type="password"
-                    placeholder="••••••••"
+                    placeholder="Xác nhận mật khẩu"
                     value={formData.confirmPassword}
                     onChange={handleChange}
                     required
@@ -174,7 +159,6 @@ export default function RegisterPage() {
               </CardFooter>
             </form>
           </div>
-        </div>
       </Card>
     </div>
   );

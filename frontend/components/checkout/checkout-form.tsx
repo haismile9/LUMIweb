@@ -78,8 +78,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
   const [formData, setFormData] = useState({
     email: '',
     phone: '',
-    firstName: '',
-    lastName: '',
+    name: '',
     address1: '',
     address2: '',
     city: '',
@@ -128,8 +127,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
         ...prev,
         email: user.email || prev.email,
         phone: user.phone || prev.phone,
-        firstName: user.name?.split(' ').slice(0, -1).join(' ') || prev.firstName,
-        lastName: user.name?.split(' ').slice(-1)[0] || prev.lastName,
+        name: user.name || prev.name,
       }));
     }
   }, [user]);
@@ -195,8 +193,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
       if (address) {
         setFormData((prev) => ({
           ...prev,
-          firstName: address.firstName || prev.firstName,
-          lastName: address.lastName || prev.lastName,
+          name: address.name || (address.firstName ? `${address.firstName} ${address.lastName}`.trim() : prev.name),
           address1: address.address1 || prev.address1,
           address2: address.address2 || prev.address2,
           city: address.city || prev.city,
@@ -247,8 +244,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
         orderData.shippingAddressId = selectedAddressId;
       } else {
         orderData.newShippingAddress = {
-          firstName: formData.firstName,
-          lastName: formData.lastName,
+          name: formData.name,
           phone: formData.phone,
           address1: formData.address1,
           address2: formData.address2,
@@ -460,7 +456,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                           <div className="flex-1">
                             <div className="flex items-center gap-2">
                               <p className="font-semibold text-base">
-                                {address.firstName} {address.lastName}
+                                {address.name || `${address.firstName || ''} ${address.lastName || ''}`.trim()}
                               </p>
                               {address.isDefault && (
                                 <span className="text-xs bg-blue-600 text-white px-2 py-1 rounded-full font-medium">
@@ -552,37 +548,20 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                   )}
                   
                   <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor="firstName" className="block text-sm font-medium mb-1">
-                          Họ *
-                        </label>
-                        <input
-                          type="text"
-                          id="firstName"
-                          name="firstName"
-                          required
-                          value={formData.firstName}
-                          onChange={handleInputChange}
-                          placeholder="Nguyễn Văn"
-                          className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-black focus:outline-none focus:ring-1 focus:ring-black"
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="lastName" className="block text-sm font-medium mb-1">
-                          Tên *
-                        </label>
-                        <input
-                          type="text"
-                          id="lastName"
-                          name="lastName"
-                          required
-                          value={formData.lastName}
-                          onChange={handleInputChange}
-                          placeholder="A"
-                          className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-black focus:outline-none focus:ring-1 focus:ring-black"
-                        />
-                      </div>
+                    <div>
+                      <label htmlFor="name" className="block text-sm font-medium mb-1">
+                        Họ và tên *
+                      </label>
+                      <input
+                        type="text"
+                        id="name"
+                        name="name"
+                        required
+                        value={formData.name}
+                        onChange={handleInputChange}
+                        placeholder="Nguyễn Văn A"
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-black focus:outline-none focus:ring-1 focus:ring-black"
+                      />
                     </div>
 
                     <div>

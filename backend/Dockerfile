@@ -1,70 +1,30 @@
-# Backend Production Dockerfile
-FROM node:22-alpine AS base
+# Backend Production Dockerfile for the NestJS API (builds from `api/` source)
+FROM node:20-alpine AS builder
 
-# Install dependencies only when needed
-FROM base AS deps
 WORKDIR /app
 
-# Copy package files
-COPY package*.json ./
+# install tools required for building
+RUN apk add --no-cache python3 make g++
 
-# Install dependencies
-RUN npm ci --only=production
+# copy package manifests and install all deps (including dev for build)
+COPY api/package*.json ./
+RUN npm ci --legacy-peer-deps
 
-# Rebuild the source code only when needed
-FROM base AS builder
+# copy source and build
+COPY api/ ./
+RUN mkdir -p public
+RUN npm run build
+
+FROM node:20-alpine AS runner
 WORKDIR /app
-
-# Copy dependencies from deps stage
-COPY --from=deps /app/node_modules ./node_modules
-COPY package*.json ./
-
-# Install all dependencies (including dev)
-RUN npm ci
-
-# Copy source code
-COPY . .
-
-# Prisma reads DATABASE_URL at generate time. Provide a safe default for image builds.
-ARG DATABASE_URL="postgresql://postgres:postgres@localhost:5432/lumi"
-ENV DATABASE_URL=${DATABASE_URL}
-
-# Allow overriding service port at image build/runtime if needed.
-ARG PORT=5002
-ENV PORT=${PORT}
-
-# Generate Prisma Client
-RUN npx prisma generate
-
-# Production image
-FROM base AS runner
-WORKDIR /app
-
 ENV NODE_ENV=production
 
-# Create a non-root user
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 backend
+# copy only what's needed to run
+COPY --from=builder /app/package*.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/public ./public
 
-# Copy necessary files from builder
-COPY --from=builder --chown=backend:nodejs /app/node_modules ./node_modules
-COPY --from=builder --chown=backend:nodejs /app/package*.json ./
-COPY --from=builder --chown=backend:nodejs /app/prisma ./prisma
-COPY --from=builder --chown=backend:nodejs /app/src ./src
-COPY --from=builder --chown=backend:nodejs /app/public ./public
+EXPOSE 5002
 
-# Create uploads directory
-RUN mkdir -p /app/public/uploads && chown -R backend:nodejs /app/public/uploads
-
-# Switch to non-root user
-USER backend
-
-# Expose port
-EXPOSE ${PORT}
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-  CMD node -e "require('http').get('http://localhost:5002/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
-
-# Start the application
-CMD ["npm", "start"]
+CMD ["node", "dist/main"]

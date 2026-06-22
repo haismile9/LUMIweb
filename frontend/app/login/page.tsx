@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { GoogleLogin, GoogleOAuthProvider, type CredentialResponse } from '@react-oauth/google';
 import { Button } from '@/components/ui/button';
@@ -68,23 +67,9 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-12" style={{ backgroundColor: '#1800ad' }}>
-      <Card className="w-full max-w-5xl overflow-hidden border-0 shadow-2xl">
-        <div className="grid md:grid-cols-2">
-          <div className="hidden md:block min-h-[640px] bg-white p-4 md:p-5">
-            <div className="relative h-full overflow-hidden rounded-3xl">
-              <Image
-                src="/Banner_login.png"
-                alt="LUMI Eyewear"
-                fill
-                className="object-cover"
-                priority
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent" />
-            </div>
-          </div>
-
-          <div className="bg-white p-6 md:p-10">
-            <CardHeader className="space-y-1 px-0 pt-0">
+      <Card className="w-full max-w-md overflow-hidden border-0 shadow-2xl">
+        <div className="bg-white p-6 md:p-10">
+          <CardHeader className="space-y-1 px-0 pt-0">
               <CardTitle className="text-2xl font-bold text-center">Đăng nhập</CardTitle>
             </CardHeader>
 
@@ -100,7 +85,7 @@ export default function LoginPage() {
                   <Input
                     id="email"
                     type="email"
-                    placeholder="email@example.com"
+                    placeholder="Nhập email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -112,7 +97,7 @@ export default function LoginPage() {
                   <Input
                     id="password"
                     type="password"
-                    placeholder="••••••••"
+                    placeholder="Nhập mật khẩu "
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
@@ -171,7 +156,6 @@ export default function LoginPage() {
               </CardFooter>
             </form>
           </div>
-        </div>
       </Card>
     </div>
   );

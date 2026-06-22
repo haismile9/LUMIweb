@@ -20,18 +20,16 @@ export function DesktopFilters({ collections, className }: { collections: Collec
       <div className="flex flex-col col-span-3 xl:col-span-2 gap-4">
         <div className="flex justify-between items-baseline pl-2 -mb-2">
           <h2 className="text-2xl font-semibold">
-            Filter {filterCount > 0 && <span className="text-foreground/50">({filterCount})</span>}
+            Bộ lọc {filterCount > 0 && <span className="text-foreground/50">({filterCount})</span>}
           </h2>
           <Button
             size={'sm'}
             variant="ghost"
-            aria-label="Clear all filters"
+            aria-label="Xóa tất cả bộ lọc"
             className="font-medium text-foreground/50 hover:text-foreground/60"
             asChild
           >
-            <Link href="/shop" prefetch>
-              Clear
-            </Link>
+            <Link href="/shop" prefetch>Xóa</Link>
           </Button>
         </div>
         <Suspense fallback={null}>
