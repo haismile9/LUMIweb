@@ -193,7 +193,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
       if (address) {
         setFormData((prev) => ({
           ...prev,
-          name: address.name || (address.firstName ? `${address.firstName} ${address.lastName}`.trim() : prev.name),
+          name: address.name || prev.name,
           address1: address.address1 || prev.address1,
           address2: address.address2 || prev.address2,
           city: address.city || prev.city,
@@ -456,7 +456,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                           <div className="flex-1">
                             <div className="flex items-center gap-2">
                               <p className="font-semibold text-base">
-                                {address.name || `${address.firstName || ''} ${address.lastName || ''}`.trim()}
+                                {address.name}
                               </p>
                               {address.isDefault && (
                                 <span className="text-xs bg-blue-600 text-white px-2 py-1 rounded-full font-medium">
@@ -715,57 +715,11 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                     className="mt-1"
                   />
                   <div className="flex-1">
-                    <span className="font-medium">Thanh toán khi nhận hàng (COD)</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">Thanh toán khi nhận hàng (COD)</span>
+                    </div>
                     <p className="text-sm text-gray-600 mt-1">
                       Thanh toán bằng tiền mặt khi nhận hàng.
-                    </p>
-                  </div>
-                </label>
-
-                <label className="flex items-start gap-3 p-4 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="vnpay"
-                    checked={formData.paymentMethod === 'vnpay'}
-                    onChange={(e) => handlePaymentMethodChange(e.target.value)}
-                    className="mt-1"
-                  />
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">VNPay</span>
-                      <img
-                        src="https://vinadesign.vn/uploads/images/2023/05/vnpay-logo-vinadesign-25-12-57-55.jpg"
-                        alt="VNPay"
-                        className="h-6 rounded"
-                      />
-                    </div>
-                    <p className="text-sm text-gray-600 mt-1">
-                      Thanh toán qua VNPay - Hỗ trợ thẻ ATM, Visa, Mastercard và ví điện tử.
-                    </p>
-                  </div>
-                </label>
-
-                <label className="flex items-start gap-3 p-4 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="momo"
-                    checked={formData.paymentMethod === 'momo'}
-                    onChange={(e) => handlePaymentMethodChange(e.target.value)}
-                    className="mt-1"
-                  />
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">Ví MoMo</span>
-                      <img
-                        src="https://cdn.haitrieu.com/wp-content/uploads/2022/10/Logo-MoMo-Square.png"
-                        alt="MoMo"
-                        className="h-6 rounded"
-                      />
-                    </div>
-                    <p className="text-sm text-gray-600 mt-1">
-                      Thanh toán nhanh chóng và an toàn qua ví điện tử MoMo.
                     </p>
                   </div>
                 </label>
@@ -781,7 +735,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                   />
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">SePay</span>
+                      <span className="font-medium">Chuyển khoản ngân hàng (VietQR)</span>
                     </div>
                     <p className="text-sm text-gray-600 mt-1">
                       Thanh toan chuyen khoan ngan hang qua cong SePay.
@@ -824,7 +778,10 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                   </div>
                   <div className="text-right flex-shrink-0">
                     <p className="font-medium text-sm">
-                      ${((item.price || 0) * item.quantity).toFixed(2)}
+                      {new Intl.NumberFormat('vi-VN', {
+                        style: 'currency',
+                        currency: 'VND',
+                      }).format((item.price || 0) * item.quantity)}
                     </p>
                   </div>
                 </div>
@@ -925,7 +882,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                   disabled={isSubmitting || !selectedShippingMethod}
                   className="w-full rounded-md bg-black px-6 py-3 text-white font-medium hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
                 >
-                  {isSubmitting ? 'Đang xử lý...' : formData.paymentMethod === 'vnpay' || formData.paymentMethod === 'momo' || formData.paymentMethod === 'sepay' ? 'Đặt hàng & Thanh toán' : 'Đặt hàng'}
+                  {isSubmitting ? 'Đang xử lý...' : formData.paymentMethod === 'sepay' ? 'Đặt hàng & Thanh toán' : 'Đặt hàng'}
                 </button>
                 <p className="mt-4 text-center text-sm text-gray-600">
                   Bằng việc đặt hàng, bạn đồng ý với{' '}
@@ -961,8 +918,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
                 try {
                   await updateAddress({
                     id: editingAddressData.id,
-                    firstName: formData.get('firstName') as string,
-                    lastName: formData.get('lastName') as string,
+                    name: formData.get('name') as string,
                     address1: formData.get('address1') as string,
                     address2: formData.get('address2') as string,
                     city: formData.get('city') as string,
@@ -980,34 +936,19 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
               }}
               className="space-y-4"
             >
-              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="edit-firstName" className="block text-sm font-medium mb-1">
-                    Họ *
+                  <label htmlFor="edit-name" className="block text-sm font-medium mb-1">
+                    Họ và tên *
                   </label>
                   <input
                     type="text"
-                    id="edit-firstName"
-                    name="firstName"
+                    id="edit-name"
+                    name="name"
                     required
-                    defaultValue={editingAddressData.firstName}
+                    defaultValue={editingAddressData.name}
                     className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-black focus:outline-none focus:ring-1 focus:ring-black"
                   />
                 </div>
-                <div>
-                  <label htmlFor="edit-lastName" className="block text-sm font-medium mb-1">
-                    Tên *
-                  </label>
-                  <input
-                    type="text"
-                    id="edit-lastName"
-                    name="lastName"
-                    required
-                    defaultValue={editingAddressData.lastName}
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-black focus:outline-none focus:ring-1 focus:ring-black"
-                  />
-                </div>
-              </div>
 
               <div>
                 <label htmlFor="edit-phone" className="block text-sm font-medium mb-1">

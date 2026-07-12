@@ -14,23 +14,18 @@ import type {
 } from './types';
 
 // Map sort keys from frontend to backend format
-function mapSortKey(sortKey?: ProductSortKey | ProductCollectionSortKey): string {
-  const sortMap: Record<string, string> = {
-    'RELEVANCE': 'CREATED_DESC',
-    'BEST_SELLING': 'CREATED_DESC', // TODO: implement best selling
-    'CREATED_AT': 'CREATED_DESC',
-    'CREATED': 'CREATED_DESC',
-    'ID': 'CREATED_DESC',
-    'PRICE': 'PRICE_ASC',
-    'PRODUCT_TYPE': 'TITLE_ASC',
-    'TITLE': 'TITLE_ASC',
-    'UPDATED_AT': 'UPDATED_DESC',
-    'VENDOR': 'TITLE_ASC',
-    'COLLECTION_DEFAULT': 'CREATED_DESC',
-    'MANUAL': 'CREATED_DESC',
-  };
-  
-  return sortMap[sortKey || 'CREATED_AT'] || 'CREATED_DESC';
+function mapSortKey(sortKey?: ProductSortKey | ProductCollectionSortKey, reverse?: boolean): string {
+  // Backend accepted values: COLLECTION_DEFAULT, PRICE_ASC, PRICE_DESC, TITLE_ASC, CREATED
+  if (sortKey === 'PRICE') {
+    return reverse ? 'PRICE_DESC' : 'PRICE_ASC';
+  }
+  if (sortKey === 'TITLE') {
+    return 'TITLE_ASC';
+  }
+  if (sortKey === 'COLLECTION_DEFAULT' || sortKey === 'MANUAL') {
+    return 'COLLECTION_DEFAULT';
+  }
+  return 'CREATED';
 }
 
 // Transform backend product to frontend Product type
@@ -187,10 +182,10 @@ export async function getProducts(params: {
   query?: string;
 }): Promise<Product[]> {
   try {
-    const sort = mapSortKey(params.sortKey);
+    const sort = mapSortKey(params.sortKey, params.reverse);
     const response = await backendAPI.getProducts({
       limit: params.limit || 20,
-      sort: params.reverse ? sort.replace('ASC', 'DESC').replace('DESC', 'ASC') : sort,
+      sort,
       q: params.query,
     });
     
@@ -209,10 +204,10 @@ export async function getCollectionProducts(params: {
   query?: string;
 }): Promise<Product[]> {
   try {
-    const sort = mapSortKey(params.sortKey);
+    const sort = mapSortKey(params.sortKey, params.reverse);
     const response = await backendAPI.getCollectionProducts(params.collection, {
       limit: params.limit || 20,
-      sort: params.reverse ? sort.replace('ASC', 'DESC').replace('DESC', 'ASC') : sort,
+      sort,
     });
     
     return (response.data || []).map(transformBackendProduct);

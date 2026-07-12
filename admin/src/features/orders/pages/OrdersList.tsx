@@ -27,7 +27,7 @@ import {
 import { useOrdersQuery, useOrderStatsQuery } from '../hooks/useOrders';
 
 const { Title, Text } = Typography;
-const { TabPane } = Tabs;
+// TabPane removed for Antd v5 items prop
 
 interface Order {
   id: string;
@@ -270,45 +270,44 @@ export default function OrdersListAnt() {
             setActiveTab(key);
             setPage(1);
           }}
-        >
-          {statusTabs.map((tab) => (
-            <TabPane tab={tab.label} key={tab.key}>
-              {loading ? (
-                <div style={{ textAlign: 'center', padding: '60px 0' }}>
-                  <Spin size="large" />
-                  <div style={{ marginTop: 16 }}>
-                    <Text type="secondary">Đang tải...</Text>
-                  </div>
+          items={statusTabs.map((tab) => ({
+            label: tab.label,
+            key: tab.key,
+            children: loading ? (
+              <div style={{ textAlign: 'center', padding: '60px 0' }}>
+                <Spin size="large" />
+                <div style={{ marginTop: 16 }}>
+                  <Text type="secondary">Đang tải...</Text>
                 </div>
-              ) : orders.length === 0 ? (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={
-                    search || activeTab !== 'all'
-                      ? 'Không tìm thấy đơn hàng nào. Thử thay đổi bộ lọc.'
-                      : 'Chưa có đơn hàng nào'
-                  }
-                  style={{ padding: '60px 0' }}
-                />
-              ) : (
-                <Table
-                  columns={columns}
-                  dataSource={orders}
-                  rowKey="id"
-                  loading={loading}
-                  pagination={{
-                    current: page,
-                    pageSize: limit,
-                    total: total,
-                    onChange: (page) => setPage(page),
-                    showSizeChanger: false,
-                    showTotal: (total) => `Tổng ${total} đơn hàng`,
-                  }}
-                />
-              )}
-            </TabPane>
-          ))}
-        </Tabs>
+              </div>
+            ) : orders.length === 0 ? (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                  search || activeTab !== 'all'
+                    ? 'Không tìm thấy đơn hàng nào. Thử thay đổi bộ lọc.'
+                    : 'Chưa có đơn hàng nào'
+                }
+                style={{ padding: '60px 0' }}
+              />
+            ) : (
+              <Table
+                columns={columns}
+                dataSource={orders}
+                rowKey="id"
+                loading={loading}
+                pagination={{
+                  current: page,
+                  pageSize: limit,
+                  total: total,
+                  onChange: (page) => setPage(page),
+                  showSizeChanger: false,
+                  showTotal: (total) => `Tổng ${total} đơn hàng`,
+                }}
+              />
+            ),
+          }))}
+        />
       </Card>
     </div>
   );

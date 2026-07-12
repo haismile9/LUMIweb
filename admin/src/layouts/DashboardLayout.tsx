@@ -179,7 +179,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   return (
     <div className="flex h-screen bg-gray-100 overflow-hidden">
       {/* Sidebar */}
-      <aside className="fixed inset-y-0 left-0 w-64 bg-[#1800ad] text-white z-50">
+      <aside className="w-64 bg-[#1800ad] text-white z-50 flex-shrink-0">
         <div className="flex flex-col h-full">
           {/* Logo */}
           <div className="flex items-center h-16 px-6 border-b border-[#1400] border-opacity-30">
@@ -216,7 +216,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 ml-64 flex flex-col h-screen">
+      <div className="flex-1 flex flex-col h-screen min-w-0">
         {/* Header Bar */}
         <header className="bg-white border-b border-gray-200 px-8 py-4 sticky top-0 z-40">
           <div className="flex items-center justify-between max-w-[1600px] mx-auto">

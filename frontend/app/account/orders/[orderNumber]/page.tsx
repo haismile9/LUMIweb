@@ -38,8 +38,7 @@ interface OrderItem {
 }
 
 interface Address {
-  firstName: string;
-  lastName: string;
+  name: string;
   phone: string | null;
   address1: string;
   address2: string | null;
@@ -353,7 +352,7 @@ export default function OrderDetailPage() {
             <CardContent>
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <p className="font-semibold text-base">{order.shippingAddress.firstName} {order.shippingAddress.lastName}</p>
+                  <p className="font-semibold text-base">{order.shippingAddress.name}</p>
                 </div>
                 {order.shippingAddress.phone && (
                   <div className="flex items-center gap-2 text-muted-foreground">

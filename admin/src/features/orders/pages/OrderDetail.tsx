@@ -48,10 +48,17 @@ const { TextArea } = Input;
 
 interface OrderItem {
   id: string;
-  product: { title: string; images: any[] };
-  variant: { title: string; price: string };
+  productId: string;
+  variantId: string;
+  title: string;
+  variantTitle?: string;
+  sku?: string;
   quantity: number;
-  price: string;
+  price: string | number;
+  total: string | number;
+  imageUrl?: string;
+  product?: { title: string; images: any[] };
+  variant?: { title: string; price: string };
 }
 
 interface Order {
@@ -188,15 +195,14 @@ export default function OrderDetailAnt() {
           <Image
             width={50}
             height={50}
-            src={item.product.images?.[0]?.url}
-            alt={item.product.title}
+            src={item.imageUrl || item.product?.images?.[0]?.url}
+            alt={item.title || item.product?.title || 'Product'}
             style={{ borderRadius: 8 }}
-            fallback="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMIAAADDCAYAAADQvc6UAAABRWlDQ1BJQ0MgUHJvZmlsZQAAKJFjYGASSSwoyGFhYGDIzSspCnJ3UoiIjFJgf8LAwSDCIMogwMCcmFxc4BgQ4ANUwgCjUcG3awyMIPqyLsis7PPOq3QdDFcvjV3jOD1boQVTPQrgSkktTgbSf4A4LbmgqISBgTEFyFYuLykAsTuAbJEioKOA7DkgdjqEvQHEToKwj4DVhAQ5A9k3gGyB5IxEoBmML4BsnSQk8XQkNtReEOBxcfXxUQg1Mjc0dyHgXNJBSWpFCYh2zi+oLMpMzyhRcASGUqqCZ16yno6CkYGRAQMDKMwhqj/fAIcloxgHQqxAjIHBEugw5sUIsSQpBobtQPdLciLEVJYzMPBHMDBsayhILEqEO4DxG0txmrERhM29nYGBddr//5/DGRjYNRkY/l7////39v///y4Dmn+LgeHANwDrkl1AuO+pmgAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAwqADAAQAAAABAAAAwwAAAAD9b/HnAAAHlklEQVR4Ae3dP3Ik1RkG8O+L4A9koCAAAAIACAABIGBAygEBBAABLIKhAQAgAAAgAAAgAAAgAAAgAAAgAAAgggTfzONkgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgAAAgKMThQGAsAAAAASUVORK5CYII="
           />
           <div>
-            <div style={{ fontWeight: 500, marginBottom: 4 }}>{item.product.title}</div>
+            <div style={{ fontWeight: 500, marginBottom: 4 }}>{item.title || item.product?.title || 'Sản phẩm đã bị xóa'}</div>
             <Text type="secondary" style={{ fontSize: 12 }}>
-              SKU: {item.variant.title}
+              SKU: {item.sku || item.variant?.title || 'N/A'}
             </Text>
           </div>
         </div>
@@ -204,8 +210,8 @@ export default function OrderDetailAnt() {
     },
     {
       title: 'Đơn giá',
-      dataIndex: ['variant', 'price'],
-      render: (price) => formatPrice(price),
+      dataIndex: 'price',
+      render: (price) => formatPrice(price as string),
       width: 120,
     },
     {
@@ -216,8 +222,8 @@ export default function OrderDetailAnt() {
     },
     {
       title: 'Thành tiền',
-      dataIndex: 'price',
-      render: (price) => <Text strong>{formatPrice(price)}</Text>,
+      dataIndex: 'total',
+      render: (total) => <Text strong>{formatPrice(total as string)}</Text>,
       width: 120,
       align: 'right',
     },
@@ -366,7 +372,7 @@ export default function OrderDetailAnt() {
                 {order.shippingAddress ? (
                   <div style={{ fontSize: 14, lineHeight: '1.6' }}>
                     <div style={{ fontWeight: 500, marginBottom: 4 }}>
-                      {order.shippingAddress.firstName} {order.shippingAddress.lastName}
+                      {order.shippingAddress.name}
                     </div>
                     <div style={{ color: '#666', marginBottom: 2 }}>
                       {order.shippingAddress.address1}
@@ -424,12 +430,12 @@ export default function OrderDetailAnt() {
               <div style={{ marginBottom: 24 }}>
                 <Steps
                   current={currentStep}
-                  direction="vertical"
+                  orientation="vertical"
                   size="small"
                   items={statusTimeline.map((step, index) => ({
                     title: step.title,
                     icon: step.icon,
-                    description: index === currentStep ? 
+                    subTitle: index === currentStep ? 
                       new Date(order.updatedAt).toLocaleDateString('vi-VN') : 
                       undefined,
                   }))}

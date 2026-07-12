@@ -167,7 +167,7 @@ export default function OrderSuccessPage({
           <div className="border-b pb-4 mb-4">
             <h3 className="font-semibold mb-2">Địa chỉ giao hàng</h3>
             <div className="text-sm text-gray-700">
-              <p>{order.shippingAddress.firstName} {order.shippingAddress.lastName}</p>
+              <p>{order.shippingAddress.name}</p>
               <p>{order.shippingAddress.address1}</p>
               {order.shippingAddress.address2 && <p>{order.shippingAddress.address2}</p>}
               <p>
@@ -253,22 +253,31 @@ export default function OrderSuccessPage({
       </div>
 
       {/* Payment Instructions */}
-      {order.paymentMethod === 'bank' && order.paymentStatus === 'PENDING' && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mb-8">
-          <h3 className="font-semibold text-blue-900 mb-3">Hướng dẫn chuyển khoản</h3>
-          <div className="text-sm text-blue-800 space-y-2">
-            <p>Vui lòng chuyển khoản theo thông tin sau:</p>
-            <div className="bg-white p-4 rounded-md space-y-1">
-              <p><strong>Ngân hàng:</strong> Vietcombank</p>
-              <p><strong>Số tài khoản:</strong> 1234567890</p>
-              <p><strong>Chủ tài khoản:</strong> CÔNG TY TNHH LUMI</p>
-              <p><strong>Số tiền:</strong> {formatVnd(order.total)}</p>
-              <p><strong>Nội dung:</strong> {order.orderNumber}</p>
+      {order.paymentMethod === 'sepay' && order.paymentStatus === 'CREATED' && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mb-8 text-center">
+          <h3 className="text-xl font-bold text-blue-900 mb-3">Thanh toán đơn hàng bằng mã QR</h3>
+          <p className="text-blue-800 mb-6">Mở ứng dụng ngân hàng hoặc ví điện tử (MoMo, ZaloPay...) để quét mã VietQR bên dưới:</p>
+          
+          <div className="flex justify-center mb-6">
+            <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+              <img 
+                src={`https://qr.sepay.vn/img?acc=28833577&bank=ACB&amount=${order.total}&des=${order.orderNumber}`} 
+                alt="VietQR Payment" 
+                className="w-64 h-64 object-contain"
+              />
             </div>
-            <p className="text-xs">
-              * Đơn hàng sẽ được xử lý sau khi chúng tôi xác nhận thanh toán.
-            </p>
           </div>
+          
+          <div className="text-sm text-blue-800 space-y-2 bg-white p-4 rounded-md inline-block text-left">
+            <p><strong>Ngân hàng:</strong> ACB - Ngân hàng Á Châu</p>
+            <p><strong>Số tài khoản:</strong> 28833577</p>
+            <p><strong>Số tiền:</strong> {formatVnd(order.total)}</p>
+            <p><strong>Nội dung:</strong> {order.orderNumber}</p>
+          </div>
+          
+          <p className="text-xs text-blue-700 mt-6">
+            * Hệ thống sẽ tự động ghi nhận thanh toán của bạn sau 1-3 phút. Xin đừng tải lại trang.
+          </p>
         </div>
       )}
 

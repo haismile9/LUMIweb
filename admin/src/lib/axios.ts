@@ -1,6 +1,7 @@
 import axios, { AxiosError } from 'axios';
 import { toast } from 'sonner';
 import { useAuthStore } from '../store/useAuthStore';
+import { refreshAuthSession, broadcastAuthLogout } from './authSession';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 export const IMAGE_BASE_URL = API_BASE_URL.replace(/\/api\/?$/, '');
@@ -47,17 +48,13 @@ function handleUnauthorized() {
 
 export async function refreshAccessToken(): Promise<boolean> {
   try {
-    const response = await axios.post(
-      `${API_BASE_URL}/auth/admin/refresh`,
-      {},
-      { withCredentials: true }
-    );
-    if (response.data?.accessToken) {
-      useAuthStore.getState().setAccessToken(response.data.accessToken);
-      return true;
-    }
-    return false;
+    const payload = await refreshAuthSession();
+    return !!payload.accessToken;
   } catch (error) {
+    console.error('[refreshAccessToken] Failed to refresh auth session:', error);
+    if (axios.isAxiosError(error)) {
+      console.error('[refreshAccessToken] Response:', error.response?.data);
+    }
     return false;
   }
 }
@@ -106,23 +103,19 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const response = await axios.post(
-          `${API_BASE_URL}/auth/admin/refresh`,
-          {},
-          { withCredentials: true }
-        );
+        const payload = await refreshAuthSession();
 
-        if (response.status === 200 || response.status === 201) {
-          const newAccessToken = response.data.accessToken;
-          useAuthStore.getState().setAccessToken(newAccessToken);
-          
-          processQueue(null, newAccessToken);
-          originalRequest.headers['Authorization'] = 'Bearer ' + newAccessToken;
+        if (payload.accessToken) {
+          processQueue(null, payload.accessToken);
+          originalRequest.headers['Authorization'] = 'Bearer ' + payload.accessToken;
           
           return api(originalRequest);
+        } else {
+          throw new Error('Refresh failed');
         }
       } catch (refreshError) {
         processQueue(refreshError, null);
+        broadcastAuthLogout();
         handleUnauthorized();
         // Throw lỗi để code phía sau biết
       } finally {

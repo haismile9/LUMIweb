@@ -112,8 +112,6 @@ export function ProductsTable({
       title: 'Sản phẩm',
       dataIndex: 'title',
       key: 'title',
-      fixed: 'left',
-      width: 300,
       render: (text, record) => (
         <div className="flex items-center gap-3">
           {record.featuredImage?.url ? (
@@ -144,7 +142,6 @@ export function ProductsTable({
       title: 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
-      width: 120,
       render: (status: string) => {
         const statusConfig = {
           ACTIVE: { color: 'green', text: 'Hoạt động' },
@@ -165,7 +162,6 @@ export function ProductsTable({
       title: 'Giá',
       dataIndex: 'priceRange',
       key: 'price',
-      width: 150,
       render: (priceRange) =>
         priceRange?.minVariantPrice
           ? formatPrice(priceRange.minVariantPrice.amount, priceRange.minVariantPrice.currencyCode)
@@ -180,7 +176,6 @@ export function ProductsTable({
       title: 'Tồn kho',
       dataIndex: 'variants',
       key: 'inventory',
-      width: 100,
       render: (variants: any[]) => {
         const total = variants?.reduce((sum, v) => sum + (v.inventoryQuantity || 0), 0) || 0;
         return (
@@ -199,7 +194,6 @@ export function ProductsTable({
       title: 'Biến thể',
       dataIndex: 'variants',
       key: 'variantsCount',
-      width: 100,
       render: (variants: any[]) => (
         <Tag color="blue">{variants?.length || 0} biến thể</Tag>
       ),
@@ -208,15 +202,13 @@ export function ProductsTable({
       title: 'Ngày tạo',
       dataIndex: 'createdAt',
       key: 'createdAt',
-      width: 120,
       render: (date) => new Date(date).toLocaleDateString('vi-VN'),
       sorter: (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
     },
     {
       title: 'Thao tác',
       key: 'action',
-      fixed: 'right',
-      width: 80,
+      align: 'right',
       render: (_, record) => (
         <Dropdown menu={{ items: getActionMenuItems(record) }} trigger={['click']}>
           <button className="text-gray-600 hover:text-gray-700">
@@ -257,7 +249,6 @@ export function ProductsTable({
         showTotal: (total) => `Tổng ${total} sản phẩm`,
         placement: ['bottomCenter'],
       }}
-      scroll={{ x: 1200 }}
       locale={{
         emptyText: (
           <div className="text-center py-12">

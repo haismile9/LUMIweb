@@ -263,8 +263,7 @@ export const backendAPI = {
     cartId: string;
     shippingAddressId?: string;
     newShippingAddress?: {
-      firstName: string;
-      lastName: string;
+      name: string;
       phone?: string;
       address1: string;
       address2?: string;

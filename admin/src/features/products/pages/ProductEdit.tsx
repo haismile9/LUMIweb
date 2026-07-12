@@ -106,6 +106,15 @@ export default function ProductEditAnt() {
       }
 
       setExistingImages(product.images || []);
+      
+      // Khởi tạo fileList cho Upload component từ ảnh hiện tại
+      const initialFileList: UploadFile[] = (product.images || []).map((img: any) => ({
+        uid: img.id,
+        name: `image-${img.id}`,
+        status: 'done',
+        url: getImageUrl(img.url),
+      }));
+      setFileList(initialFileList);
     } catch (err: any) {
       console.error('Error fetching product:', err);
       message.error(err.message || 'Không thể tải sản phẩm');
@@ -183,14 +192,22 @@ export default function ProductEditAnt() {
         newUploadedImages = await Promise.all(uploadPromises);
       }
 
-      // 2. Combine existing and new images
+      // 2. Tách ảnh cũ được giữ lại từ fileList
+      const keptExistingImages = fileList
+        .filter((file) => !file.originFileObj)
+        .map((file) => existingImages.find((img) => img.id === file.uid))
+        .filter(Boolean);
+
       const allImages = [
-        ...existingImages.map((img, idx) => ({
+        ...keptExistingImages.map((img, idx) => ({
           url: img.url,
           altText: img.altText || values.title,
           position: idx,
         })),
-        ...newUploadedImages,
+        ...newUploadedImages.map((img, idx) => ({
+          ...img,
+          position: keptExistingImages.length + idx,
+        })),
       ];
 
       // 3. Prepare JSON data
@@ -289,38 +306,7 @@ export default function ProductEditAnt() {
 
               {/* Images */}
               <Card title="Hình ảnh sản phẩm">
-                {/* Existing Images */}
-                {existingImages.length > 0 && (
-                  <div style={{ marginBottom: 16 }}>
-                    <Text strong style={{ display: 'block', marginBottom: 8 }}>
-                      Ảnh hiện tại
-                    </Text>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, 120px)', gap: 16 }}>
-                      {existingImages.map((image) => (
-                        <div key={image.id} style={{ position: 'relative' }}>
-                          <Image
-                            src={getImageUrl(image.url)}
-                            alt={image.altText || 'Product'}
-                            style={{ width: '100%', height: 120, objectFit: 'cover', borderRadius: 8 }}
-                          />
-                          <Button
-                            danger
-                            size="small"
-                            icon={<DeleteOutlined />}
-                            style={{
-                              position: 'absolute',
-                              top: 8,
-                              right: 8,
-                            }}
-                            onClick={() => removeExistingImage(image.id)}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* New Images */}
+                {/* Unified Upload */}
                 <Upload
                   listType="picture-card"
                   fileList={fileList}

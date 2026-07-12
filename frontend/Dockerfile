@@ -28,7 +28,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # NOTE: Skip building inside the image if prebuilt `.next` is present in the repo.
 # This avoids requiring a reachable backend during image build. If you need to
 # run a fresh build inside the image, uncomment the RUN line below.
-# RUN npm run build
+RUN npm run build
 
 # Production image, copy all the files and run next
 FROM base AS runner
@@ -45,14 +45,11 @@ ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
-# Copy necessary files
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/package*.json ./
-COPY --from=builder /app/node_modules ./node_modules
-
-# Set correct permissions
-RUN chown -R nextjs:nodejs /app
+# Copy necessary files with correct permissions to avoid slow chown copy-up
+COPY --chown=nextjs:nodejs --from=builder /app/public ./public
+COPY --chown=nextjs:nodejs --from=builder /app/.next ./.next
+COPY --chown=nextjs:nodejs --from=builder /app/package*.json ./
+COPY --chown=nextjs:nodejs --from=builder /app/node_modules ./node_modules
 
 USER nextjs
 

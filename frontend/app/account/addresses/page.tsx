@@ -20,8 +20,7 @@ import { addressesApi } from '@/lib/api-client';
 
 interface Address {
   id: string;
-  firstName: string;
-  lastName: string;
+  name: string;
   phone: string;
   address1: string;
   address2?: string;
@@ -40,8 +39,7 @@ export default function AddressesPage() {
   
   // Form state
   const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
+    name: '',
     phone: '',
     address1: '',
     address2: '',
@@ -70,8 +68,7 @@ export default function AddressesPage() {
     if (address) {
       setEditingAddress(address);
       setFormData({
-        firstName: address.firstName,
-        lastName: address.lastName,
+        name: address.name,
         phone: address.phone,
         address1: address.address1,
         address2: address.address2 || '',
@@ -83,8 +80,7 @@ export default function AddressesPage() {
     } else {
       setEditingAddress(null);
       setFormData({
-        firstName: '',
-        lastName: '',
+        name: '',
         phone: '',
         address1: '',
         address2: '',
@@ -177,7 +173,7 @@ export default function AddressesPage() {
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <CardTitle className="text-base">
-                    {address.firstName} {address.lastName}
+                    {address.name}
                   </CardTitle>
                   {address.isDefault && (
                     <Badge variant="secondary">
@@ -240,27 +236,15 @@ export default function AddressesPage() {
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="firstName">Họ</Label>
-                  <Input 
-                    id="firstName" 
-                    placeholder="Nguyễn" 
-                    value={formData.firstName}
-                    onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="lastName">Tên</Label>
-                  <Input 
-                    id="lastName" 
-                    placeholder="Văn A" 
-                    value={formData.lastName}
-                    onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                    required
-                  />
-                </div>
+              <div className="space-y-2">
+                <Label htmlFor="name">Họ và tên</Label>
+                <Input 
+                  id="name" 
+                  placeholder="Nguyễn Văn A" 
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  required
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="phone">Số điện thoại</Label>

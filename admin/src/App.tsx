@@ -69,8 +69,9 @@ function ProtectedRoute({ children }: { children?: ReactNode }) {
 
   if (isChecking) {
     return (
-      <div className="h-screen w-full flex items-center justify-center bg-gray-50">
-        <Spin size="large" tip="Đang kiểm tra phiên đăng nhập..." />
+      <div className="h-screen w-full flex flex-col gap-4 items-center justify-center bg-gray-50">
+        <Spin size="large" />
+        <span className="text-gray-500 font-medium">Đang kiểm tra phiên đăng nhập...</span>
       </div>
     );
   }
@@ -84,7 +85,13 @@ function ProtectedRoute({ children }: { children?: ReactNode }) {
 
 function RouteLoader({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<div className="p-6">Đang tải trang...</div>}>
+    <Suspense
+      fallback={
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh' }}>
+          <Spin size="large" />
+        </div>
+      }
+    >
       {children}
     </Suspense>
   );
