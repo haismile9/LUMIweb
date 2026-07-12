@@ -4,6 +4,7 @@ import { CollectionsService } from './collections.service';
 import { CollectionQueryDto, CollectionProductsQueryDto } from './dto/collection-query.dto';
 import { CreateCollectionDto, UpdateCollectionDto } from './dto/create-collection.dto';
 import { Public } from '../common/decorators/public.decorator';
+import { GetCurrentUser } from '../common/decorators/get-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 
 
@@ -19,8 +20,11 @@ export class CollectionsController {
    * Lấy tất cả bộ sưu tập với filter
    */
   @Get()
-  async getAllCollections(@Query() query: CollectionQueryDto) {
-    return this.collectionsService.getAllCollections(query);
+  async getAllCollections(
+    @Query() query: CollectionQueryDto,
+    @GetCurrentUser('role') userRole?: string,
+  ) {
+    return this.collectionsService.getAllCollections(query, userRole);
   }
 
   @Get('id/:id')

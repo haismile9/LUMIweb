@@ -20,23 +20,9 @@ export class PaymentsService {
           available: true,
         },
         {
-          id: 'vnpay',
-          name: 'VNPay',
-          description: 'Thanh toán qua VNPay',
-          icon: 'vnpay',
-          available: true,
-        },
-        {
-          id: 'momo',
-          name: 'MoMo',
-          description: 'Thanh toán qua ví MoMo',
-          icon: 'momo',
-          available: true,
-        },
-        {
           id: 'sepay',
-          name: 'SePay',
-          description: 'Thanh toán qua SePay',
+          name: 'Chuyển khoản ngân hàng (VietQR)',
+          description: 'Chuyển khoản qua mã VietQR',
           icon: 'sepay',
           available: true,
         },
@@ -59,7 +45,9 @@ export class PaymentsService {
     }
 
     const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
-    const resultUrl = `${frontendUrl}/checkout/result?status=processing&method=${method.toLowerCase()}&orderNumber=${encodeURIComponent(order.orderNumber)}`;
+    
+    // Luôn redirect thẳng về trang chi tiết đơn hàng để hiển thị QR code
+    const orderSuccessUrl = `${frontendUrl}/order-success/${encodeURIComponent(order.orderNumber)}`;
 
     await this.prisma.order.update({
       where: { id: order.id },
@@ -73,16 +61,9 @@ export class PaymentsService {
       },
     });
 
-    if (method === 'VNPAY') {
-      return { success: true, paymentUrl: resultUrl };
-    }
-
-    if (method === 'MOMO') {
-      return { success: true, payUrl: resultUrl, deeplink: resultUrl, qrCodeUrl: resultUrl };
-    }
-
-    if (method === 'SEPAY') {
-      return { success: true, checkoutURL: resultUrl, fields: {} };
+    if (method === 'SEPAY' || method === 'COD') {
+      // Trả về chung 1 URL vì Frontend sẽ handle chung
+      return { success: true, checkoutURL: orderSuccessUrl };
     }
 
     throw new BadRequestException(`Unsupported payment method: ${method}`);

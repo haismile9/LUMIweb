@@ -16,6 +16,7 @@
     "baseUrl": "./",
     "types": ["node", "jest", "multer"],
     "incremental": true,
+    "tsBuildInfoFile": "./dist/tsconfig.tsbuildinfo",
     "skipLibCheck": true,
     "strictNullChecks": true,
     "forceConsistentCasingInFileNames": true,

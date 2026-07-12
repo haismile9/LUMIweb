@@ -69,8 +69,7 @@ export class AddressesService {
   private normalizeAddress(dto: any) {
     const allowed = [
       'userId',
-      'firstName',
-      'lastName',
+      'name',
       'company',
       'phone',
       'address1',

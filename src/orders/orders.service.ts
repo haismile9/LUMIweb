@@ -1,17 +1,17 @@
-﻿import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { CouponsService } from '../coupons/coupons.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order.dto';
 import { OrderQueryDto } from './dto/order-query.dto';
 import { OrderStatus, PaymentStatus, FulfillmentStatus, Prisma } from '@prisma/client';
 import { CartService } from '../cart/cart.service';
+import { OrdersRepository } from './repositories/orders.repository';
 import crypto from 'crypto';
 
 @Injectable()
 export class OrdersService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly ordersRepository: OrdersRepository,
     private readonly couponsService: CouponsService,
     private readonly cartService: CartService,
   ) {}
@@ -65,11 +65,8 @@ export class OrdersService {
     if (resolvedEmail) return resolvedEmail;
 
     if (userId) {
-      const user = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { email: true },
-      });
-      if (user?.email) return user.email;
+      const userEmail = await this.ordersRepository.getUserEmail(userId);
+      if (userEmail) return userEmail;
     }
 
     throw new BadRequestException('Email is required to place an order');
@@ -91,9 +88,7 @@ export class OrdersService {
     let shippingMethodName = 'Standard shipping';
 
     if (shippingMethodCode) {
-      const method = await this.prisma.shippingMethod.findUnique({
-        where: { code: shippingMethodCode },
-      });
+      const method = await this.ordersRepository.getShippingMethodByCode(shippingMethodCode);
       if (!method || !method.isActive) {
         throw new BadRequestException('Invalid or inactive shipping method');
       }
@@ -161,39 +156,28 @@ export class OrdersService {
     },
   ) {
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const cartClaim = await tx.cart.updateMany({
-          where: {
-            id: cart.id,
-            status: 'ACTIVE',
-          },
-          data: {
-            status: 'CONVERTED',
-            sessionId: null,
-          },
-        });
+      return await this.ordersRepository.runTransaction(async (tx) => {
+        const cartClaim = await this.ordersRepository.claimCart(cart.id, tx);
 
         if (cartClaim.count === 0) {
           throw new BadRequestException('Cart has already been checked out');
         }
 
-        await this.deductInventory(tx, cart.items);
+        await this.ordersRepository.deductInventory(cart.items, tx);
 
         let finalAddressId = dto.shippingAddressId;
         if (dto.newShippingAddress) {
-          const address = await tx.address.create({
-            data: {
-              ...dto.newShippingAddress,
-              userId,
-            },
-          });
+          const address = await this.ordersRepository.createAddress({
+            ...dto.newShippingAddress,
+            userId,
+          }, tx);
           finalAddressId = address.id;
         }
 
         const order = await this.createOrderRecord(tx, cart, dto, userId, resolvedEmail, pricing, finalAddressId);
 
-        await tx.orderItem.createMany({
-          data: cart.items.map((item: any) => ({
+        await this.ordersRepository.createOrderItems(
+          cart.items.map((item: any) => ({
             orderId: order.id,
             productId: item.productId,
             variantId: item.variantId,
@@ -205,10 +189,11 @@ export class OrdersService {
             total: Number(item.price) * item.quantity,
             imageUrl: item.product.images?.[0]?.url || null,
           })),
-        });
+          tx
+        );
 
         if (pricing.appliedCouponId) {
-          await this.recordCouponUsage(tx, pricing.appliedCouponId, userId, order.id, resolvedEmail);
+          await this.ordersRepository.recordCouponUsage(pricing.appliedCouponId, userId, order.id, resolvedEmail, tx);
         }
 
         return {
@@ -220,49 +205,6 @@ export class OrdersService {
       if (error instanceof BadRequestException) throw error;
       console.error('[Order Error]', error);
       throw new BadRequestException('Failed to process order. Please try again.');
-    }
-  }
-
-  private async deductInventory(tx: Prisma.TransactionClient, items: any[]) {
-    for (const item of items) {
-      const variant = await tx.productVariant.findUnique({
-        where: { id: item.variantId },
-        select: { id: true, inventoryQuantity: true, inventoryPolicy: true, title: true },
-      });
-
-      if (!variant) {
-        throw new BadRequestException(
-          `Product "${item.product.title} - ${item.variant?.title}" does not exist`,
-        );
-      }
-
-      if (variant.inventoryPolicy === 'DENY') {
-        const updated = await tx.productVariant.updateMany({
-          where: {
-            id: item.variantId,
-            inventoryQuantity: { gte: item.quantity },
-          },
-          data: { inventoryQuantity: { decrement: item.quantity } },
-        });
-
-        if (updated.count !== 1) {
-          const latestVariant = await tx.productVariant.findUnique({
-            where: { id: item.variantId },
-            select: { inventoryQuantity: true },
-          });
-          const remaining = latestVariant?.inventoryQuantity ?? 0;
-          throw new BadRequestException(
-            `Insufficient stock for "${item.product.title} - ${item.variant?.title || variant.title}". Remaining: ${remaining}`,
-          );
-        }
-
-        continue;
-      }
-
-      await tx.productVariant.update({
-        where: { id: item.variantId },
-        data: { inventoryQuantity: { decrement: item.quantity } },
-      });
     }
   }
 
@@ -285,79 +227,26 @@ export class OrdersService {
     const orderNumber = `LUMI-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const orderPhone = cart.user?.phone || dto.newShippingAddress?.phone || null;
 
-    return tx.order.create({
-      data: {
-        orderNumber,
-        userId,
-        email: resolvedEmail,
-        phone: orderPhone,
-        status: OrderStatus.PENDING,
-        paymentStatus: PaymentStatus.PENDING,
-        fulfillmentStatus: FulfillmentStatus.UNFULFILLED,
-        subtotal: pricing.subtotal,
-        shippingCost: pricing.shippingCost,
-        discount: pricing.discount,
-        total: pricing.total,
-        discountCode: dto.couponCode,
-        couponId: pricing.appliedCouponId,
-        shippingMethod: dto.shippingMethodCode,
-        shippingMethodName: pricing.shippingMethodName,
-        shippingAddressId: finalAddressId,
-        paymentMethod: dto.paymentMethod,
-        customerNote: dto.customerNote,
-      },
-    });
-  }
-
-  private async recordCouponUsage(
-    tx: Prisma.TransactionClient,
-    couponId: string,
-    userId: string | undefined,
-    orderId: string,
-    email: string,
-  ) {
-    const coupon = await tx.coupon.findUnique({
-      where: { id: couponId },
-      select: { usageLimit: true, usageLimitPerUser: true },
-    });
-
-    if (!coupon) {
-      throw new BadRequestException('Invalid coupon');
-    }
-
-    const couponClaim = await tx.coupon.updateMany({
-      where: {
-        id: couponId,
-        ...(coupon.usageLimit ? { usedCount: { lt: coupon.usageLimit } } : {}),
-      },
-      data: { usedCount: { increment: 1 } },
-    });
-
-    if (couponClaim.count !== 1) {
-      throw new BadRequestException('Coupon usage limit has been reached');
-    }
-
-    if (coupon.usageLimitPerUser) {
-      const userUsages = await tx.couponUsage.count({
-        where: {
-          couponId,
-          ...(userId ? { userId } : { email }),
-        },
-      });
-
-      if (userUsages >= coupon.usageLimitPerUser) {
-        throw new BadRequestException('Coupon usage limit per customer has been reached');
-      }
-    }
-
-    await tx.couponUsage.create({
-      data: {
-        couponId,
-        userId,
-        orderId,
-        email,
-      },
-    });
+    return this.ordersRepository.createOrder({
+      orderNumber,
+      userId,
+      email: resolvedEmail,
+      phone: orderPhone,
+      status: OrderStatus.PENDING,
+      paymentStatus: PaymentStatus.PENDING,
+      fulfillmentStatus: FulfillmentStatus.UNFULFILLED,
+      subtotal: pricing.subtotal,
+      shippingCost: pricing.shippingCost,
+      discount: pricing.discount,
+      total: pricing.total,
+      discountCode: dto.couponCode,
+      couponId: pricing.appliedCouponId,
+      shippingMethod: dto.shippingMethodCode,
+      shippingMethodName: pricing.shippingMethodName,
+      shippingAddressId: finalAddressId,
+      paymentMethod: dto.paymentMethod,
+      customerNote: dto.customerNote,
+    }, tx);
   }
 
   private async safeInvalidateCartCache(cartId: string, userId?: string, sessionId?: string | null) {
@@ -388,20 +277,8 @@ export class OrdersService {
     }
 
     const [orders, total] = await Promise.all([
-      this.prisma.order.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          items: true,
-          shippingAddress: true,
-          user: {
-            select: { name: true, email: true, avatar: true },
-          },
-        },
-      }),
-      this.prisma.order.count({ where }),
+      this.ordersRepository.findOrders(where, skip, limit),
+      this.ordersRepository.countOrders(where),
     ]);
 
     return {
@@ -419,17 +296,7 @@ export class OrdersService {
    * Order detail.
    */
   async findOne(id: string, userId?: string) {
-    const order = await this.prisma.order.findUnique({
-      where: { id },
-      include: {
-        items: true,
-        shippingAddress: true,
-        billingAddress: true,
-        user: {
-          select: { id: true, name: true, email: true, phone: true, avatar: true },
-        },
-      },
-    });
+    const order = await this.ordersRepository.getOrderById(id);
 
     if (!order) throw new NotFoundException('Order not found');
 
@@ -448,19 +315,7 @@ export class OrdersService {
       throw new BadRequestException('Email is required to track guest orders');
     }
 
-    const order = await this.prisma.order.findFirst({
-      where: {
-        orderNumber,
-        ...(userId
-          ? { userId }
-          : { email: { equals: email, mode: 'insensitive' } }),
-      },
-      include: {
-        items: true,
-        shippingAddress: true,
-        billingAddress: true,
-      },
-    });
+    const order = await this.ordersRepository.trackOrder(orderNumber, userId, email);
 
     if (!order) throw new NotFoundException('No matching order found');
 
@@ -471,32 +326,21 @@ export class OrdersService {
    * Update order status.
    */
   async updateStatus(id: string, dto: UpdateOrderStatusDto) {
-    const order = await this.prisma.order.findUnique({ where: { id } });
+    const order = await this.ordersRepository.getOrderByIdSimple(id);
     if (!order) throw new NotFoundException('Order not found');
 
     // TODO: Send an email notification when the status changes.
-    return this.prisma.order.update({
-      where: { id },
-      data: dto,
-      include: {
-        items: true,
-        user: true,
-      },
-    });
+    return this.ordersRepository.updateOrder(id, dto);
   }
 
   async updatePaymentStatus(id: string, paymentStatus: PaymentStatus, transactionId?: string) {
-    const order = await this.prisma.order.findUnique({ where: { id } });
+    const order = await this.ordersRepository.getOrderByIdSimple(id);
     if (!order) throw new NotFoundException('Order not found');
 
-    return this.prisma.order.update({
-      where: { id },
-      data: {
-        paymentStatus,
-        transactionId,
-        ...(paymentStatus === PaymentStatus.PAID && { paidAt: new Date() }),
-      },
-      include: { items: true, user: true, shippingAddress: true },
+    return this.ordersRepository.updateOrder(id, {
+      paymentStatus,
+      transactionId,
+      ...(paymentStatus === PaymentStatus.PAID && { paidAt: new Date() }),
     });
   }
 
@@ -504,65 +348,51 @@ export class OrdersService {
     id: string,
     dto: { trackingNumber?: string; trackingUrl?: string; trackingCompany?: string },
   ) {
-    const order = await this.prisma.order.findUnique({ where: { id } });
+    const order = await this.ordersRepository.getOrderByIdSimple(id);
     if (!order) throw new NotFoundException('Order not found');
 
-    return this.prisma.order.update({
-      where: { id },
-      data: {
-        trackingNumber: dto.trackingNumber,
-        trackingUrl: dto.trackingUrl,
-        staffNote: dto.trackingCompany
-          ? [order.staffNote, `Carrier: ${dto.trackingCompany}`].filter(Boolean).join('\n')
-          : order.staffNote,
-      },
-      include: { items: true, user: true, shippingAddress: true },
+    return this.ordersRepository.updateOrder(id, {
+      trackingNumber: dto.trackingNumber,
+      trackingUrl: dto.trackingUrl,
+      staffNote: dto.trackingCompany
+        ? [order.staffNote, `Carrier: ${dto.trackingCompany}`].filter(Boolean).join('\n')
+        : order.staffNote,
     });
   }
 
   async cancel(id: string, userId: string, reason?: string) {
-    const order = await this.prisma.order.findUnique({
-      where: { id },
-      select: { id: true, userId: true, status: true, customerNote: true },
-    });
+    const order = await this.ordersRepository.getOrderByIdForCancel(id);
     if (!order) throw new NotFoundException('Order not found');
     if (order.userId !== userId) throw new ForbiddenException('Forbidden order');
     if (!['PENDING', 'CONFIRMED'].includes(order.status)) {
       throw new BadRequestException('Order cannot be cancelled');
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const cancelClaim = await tx.order.updateMany({
-        where: {
+    return this.ordersRepository.runTransaction(async (tx) => {
+      const cancelClaim = await this.ordersRepository.updateManyOrders(
+        {
           id,
           userId,
           status: { in: [OrderStatus.PENDING, OrderStatus.CONFIRMED] },
         },
-        data: {
+        {
           status: OrderStatus.CANCELLED,
           cancelledAt: new Date(),
           customerNote: reason
             ? [order.customerNote, `Cancel reason: ${reason}`].filter(Boolean).join('\n')
             : order.customerNote,
         },
-      });
+        tx
+      );
 
       if (cancelClaim.count !== 1) {
         throw new BadRequestException('Order cannot be cancelled');
       }
 
-      const items = await tx.orderItem.findMany({ where: { orderId: id } });
-      for (const item of items) {
-        await tx.productVariant.update({
-          where: { id: item.variantId },
-          data: { inventoryQuantity: { increment: item.quantity } },
-        });
-      }
+      const items = await this.ordersRepository.getOrderItemsByOrderId(id, tx);
+      await this.ordersRepository.restoreInventory(items, tx);
 
-      return tx.order.findUnique({
-        where: { id },
-        include: { items: true, shippingAddress: true },
-      });
+      return this.ordersRepository.getOrderById(id, tx);
     });
   }
 
@@ -570,19 +400,6 @@ export class OrdersService {
    * Order summary.
    */
   async getSummary() {
-    const [totalOrders, pendingOrders, totalRevenue] = await Promise.all([
-      this.prisma.order.count(),
-      this.prisma.order.count({ where: { status: OrderStatus.PENDING } }),
-      this.prisma.order.aggregate({
-        where: { paymentStatus: PaymentStatus.PAID },
-        _sum: { total: true },
-      }),
-    ]);
-
-    return {
-      totalOrders,
-      pendingOrders,
-      totalRevenue: totalRevenue._sum.total || 0,
-    };
+    return this.ordersRepository.getOrderSummary();
   }
 }

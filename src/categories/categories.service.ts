@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CategoryQueryDto } from './dto/category-query.dto';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/create-category.dto';
@@ -121,13 +121,20 @@ export class CategoriesService {
    */
   async create(dto: CreateCategoryDto) {
     const { image, ...data } = dto;
-    return this.prisma.category.create({
-      data: {
-        ...data,
-        imageUrl: image,
-        level: data.parentId ? undefined : 0, 
-      },
-    });
+    try {
+      return await this.prisma.category.create({
+        data: {
+          ...data,
+          imageUrl: image,
+          level: data.parentId ? undefined : 0, 
+        },
+      });
+    } catch (error: any) {
+      if (error.code === 'P2002') {
+        throw new ConflictException('Đường dẫn (handle) này đã được sử dụng. Vui lòng chọn đường dẫn khác.');
+      }
+      throw error;
+    }
   }
 
   /**
@@ -144,13 +151,20 @@ export class CategoriesService {
       }
     }
 
-    return this.prisma.category.update({
-      where: { id },
-      data: {
-        ...data,
-        imageUrl: image,
-      },
-    });
+    try {
+      return await this.prisma.category.update({
+        where: { id },
+        data: {
+          ...data,
+          imageUrl: image,
+        },
+      });
+    } catch (error: any) {
+      if (error.code === 'P2002') {
+        throw new ConflictException('Đường dẫn (handle) này đã được sử dụng. Vui lòng chọn đường dẫn khác.');
+      }
+      throw error;
+    }
   }
 
   /**

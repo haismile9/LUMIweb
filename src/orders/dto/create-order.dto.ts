@@ -3,10 +3,7 @@ import { Type } from 'class-transformer';
 
 export class CreateAddressDto {
   @IsString()
-  firstName: string;
-
-  @IsString()
-  lastName: string;
+  name: string;
 
   @IsString()
   @IsOptional()

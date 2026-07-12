@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CollectionQueryDto, CollectionProductsQueryDto, CollectionSortType } from './dto/collection-query.dto';
 import { CreateCollectionDto, UpdateCollectionDto } from './dto/create-collection.dto';
@@ -14,12 +14,13 @@ export class CollectionsService {
   /**
    * Lấy danh sách tất cả các bộ sưu tập
    */
-  async getAllCollections(query: CollectionQueryDto) {
+  async getAllCollections(query: CollectionQueryDto, userRole?: string) {
+    const isAdmin = userRole === 'ADMIN' || userRole === 'STAFF';
     const { isFeatured, isVisible = true } = query;
 
     const collections = await this.prisma.collection.findMany({
       where: {
-        isVisible,
+        ...(isAdmin ? {} : { isVisible }),
         ...(isFeatured !== undefined && { isFeatured }),
       },
       orderBy: [
@@ -254,12 +255,19 @@ export class CollectionsService {
    */
   async create(dto: CreateCollectionDto) {
     const { image, ...data } = dto;
-    return this.prisma.collection.create({
-      data: {
-        ...data,
-        imageUrl: image,
-      },
-    });
+    try {
+      return await this.prisma.collection.create({
+        data: {
+          ...data,
+          imageUrl: image,
+        },
+      });
+    } catch (error: any) {
+      if (error.code === 'P2002') {
+        throw new ConflictException('Đường dẫn (handle) này đã được sử dụng. Vui lòng chọn đường dẫn khác.');
+      }
+      throw error;
+    }
   }
 
   /**
@@ -275,13 +283,20 @@ export class CollectionsService {
       }
     }
 
-    return this.prisma.collection.update({
-      where: { id },
-      data: {
-        ...data,
-        imageUrl: image,
-      },
-    });
+    try {
+      return await this.prisma.collection.update({
+        where: { id },
+        data: {
+          ...data,
+          imageUrl: image,
+        },
+      });
+    } catch (error: any) {
+      if (error.code === 'P2002') {
+        throw new ConflictException('Đường dẫn (handle) này đã được sử dụng. Vui lòng chọn đường dẫn khác.');
+      }
+      throw error;
+    }
   }
 
   /**

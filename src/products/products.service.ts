@@ -1,15 +1,21 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { CreateProductDto, UpdateProductDto } from './dto/create-product.dto';
 import { ProductQueryDto, ProductSortType } from './dto/product-query.dto';
+import { ProductRepository } from './repositories/products.repository';
+import { VariantRepository } from './repositories/variants.repository';
+import { ProductMapper } from './mappers/products.mapper';
 
 @Injectable()
 export class ProductsService {
   constructor(
     private prisma: PrismaService,
     private storageService: StorageService,
+    private productRepository: ProductRepository,
+    private variantRepository: VariantRepository,
+    private productMapper: ProductMapper,
   ) {}
 
   async findAll(query: ProductQueryDto, userRole?: string) {
@@ -63,65 +69,14 @@ export class ProductsService {
     }
 
     const [products, total] = await Promise.all([
-      this.prisma.product.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: this.getSortStrategy(sort),
-        include: {
-          category: {
-            select: { id: true, name: true, slug: true },
-          },
-          images: {
-            orderBy: { position: 'asc' },
-            take: 5,
-          },
-          variants: {
-            orderBy: { position: 'asc' },
-            take: 10,
-            select: {
-              id: true,
-              title: true,
-              sku: true,
-              price: true,
-              compareAtPrice: true,
-              availableForSale: true,
-              inventoryQuantity: true,
-              inventoryPolicy: true,
-              selectedOptions: true,
-            },
-          },
-          options: {
-            orderBy: { position: 'asc' },
-            include: {
-              values: {
-                orderBy: { position: 'asc' },
-              },
-            },
-          },
-        },
-      }),
-      this.prisma.product.count({ where }),
+      this.productRepository.findManyWithPagination(where, skip, limit, this.getSortStrategy(sort)),
+      this.productRepository.count(where),
     ]);
 
-    const mappedProducts = products.map(product => {
-      const prices = product.variants.map(v => Number(v.price));
-      const lowestPrice = prices.length > 0 ? Math.min(...prices) : 0;
-
-      return {
-        ...product,
-        featuredImage: product.images[0] || null,
-        priceRange: {
-          minVariantPrice: {
-            amount: lowestPrice.toString(),
-            currencyCode: product.currencyCode || 'VND',
-          },
-        },
-      };
-    });
+    const mappedProducts = this.productMapper.toProductListResponse(products);
 
     const counts = userRole === 'ADMIN' || userRole === 'STAFF'
-      ? await this.getStatusCounts()
+      ? await this.productRepository.getStatusCounts()
       : null;
 
     const totalPages = Math.ceil(total / limit);
@@ -142,72 +97,13 @@ export class ProductsService {
   }
 
   async findOneByHandle(handle: string) {
-    const product = await this.prisma.product.findFirst({
-      where: { handle, status: 'ACTIVE', availableForSale: true },
-      include: {
-        category: {
-          select: { id: true, name: true, slug: true },
-        },
-        images: {
-          orderBy: { position: 'asc' },
-        },
-        variants: {
-          orderBy: { position: 'asc' },
-          include: {
-            images: {
-              orderBy: { position: 'asc' },
-            },
-          },
-        },
-        options: {
-          orderBy: { position: 'asc' },
-          include: {
-            values: {
-              orderBy: { position: 'asc' },
-            },
-          },
-        },
-        reviews: {
-          where: { status: 'APPROVED' },
-          select: { rating: true },
-        },
-      },
-    });
-
+    const product = await this.productRepository.findOneByHandle(handle);
     if (!product) throw new NotFoundException('Product not found');
     return product;
   }
 
-  // Admin/detail lookup by id intentionally does not filter status.
   async findOne(id: string) {
-    const product = await this.prisma.product.findUnique({
-      where: { id },
-      include: {
-        category: {
-          select: { id: true, name: true, slug: true },
-        },
-        images: {
-          orderBy: { position: 'asc' },
-        },
-        variants: {
-          orderBy: { position: 'asc' },
-          include: {
-            images: {
-              orderBy: { position: 'asc' },
-            },
-          },
-        },
-        options: {
-          orderBy: { position: 'asc' },
-          include: {
-            values: {
-              orderBy: { position: 'asc' },
-            },
-          },
-        },
-      },
-    });
-
+    const product = await this.productRepository.findOneById(id);
     if (!product) throw new NotFoundException('Product not found');
     return product;
   }
@@ -215,8 +111,8 @@ export class ProductsService {
   async create(dto: CreateProductDto) {
     const { images, options, variants, tags, categoryId, ...rest } = dto;
 
-    return this.prisma.product.create({
-      data: {
+    try {
+      return await this.productRepository.create({
         title: rest.title,
         handle: rest.handle,
         description: rest.description,
@@ -251,25 +147,19 @@ export class ProductsService {
             selectedOptions: v.selectedOptions || [],
           })),
         } : undefined,
-      },
-      include: {
-        images: true,
-        variants: true,
-        options: {
-          include: { values: true },
-        },
-      },
-    });
+      });
+    } catch (error: any) {
+      if (error.code === 'P2002') {
+        throw new ConflictException('Đường dẫn (handle) này đã được sử dụng. Vui lòng chọn đường dẫn khác.');
+      }
+      throw error;
+    }
   }
 
   async update(id: string, dto: UpdateProductDto) {
     const { images, options, variants, tags, categoryId, ...rest } = dto;
 
-    const existingProduct = await this.prisma.product.findUnique({
-      where: { id },
-      include: { images: true, variants: true },
-    });
-
+    const existingProduct = await this.productRepository.findByIdWithImagesAndVariants(id);
     if (!existingProduct) throw new NotFoundException(`Product with ID ${id} not found`);
 
     const imagesToDelete = images
@@ -306,8 +196,8 @@ export class ProductsService {
       });
 
       if (variants && Array.isArray(variants)) {
-        await this.assertVariantSkusAvailable(tx, variants);
-        await this.syncVariants(tx, id, existingProduct.variants, variants);
+        await this.variantRepository.assertVariantSkusAvailable(tx, variants);
+        await this.variantRepository.syncVariants(tx, id, existingProduct.variants, variants);
       }
 
       return updated;
@@ -321,22 +211,15 @@ export class ProductsService {
   }
 
   async remove(id: string) {
-    const product = await this.prisma.product.findUnique({
-      where: { id },
-      include: { images: true },
-    });
-
+    const product = await this.productRepository.findByIdWithImagesAndVariants(id);
     if (!product) throw new NotFoundException(`Product with ID ${id} not found`);
 
-    const orderItemCount = await this.prisma.orderItem.count({ where: { productId: id } });
+    const orderItemCount = await this.productRepository.getOrderCountForProduct(id);
     if (orderItemCount > 0) {
-      return this.prisma.product.update({
-        where: { id },
-        data: { status: 'ARCHIVED', availableForSale: false },
-      });
+      return this.productRepository.archiveProduct(id);
     }
 
-    const deletedProduct = await this.prisma.product.delete({ where: { id } });
+    const deletedProduct = await this.productRepository.deleteProduct(id);
 
     if (product.images && product.images.length > 0) {
       await Promise.allSettled(product.images.map(img => this.storageService.deleteFile(img.url)));
@@ -346,16 +229,7 @@ export class ProductsService {
   }
 
   async getVariants(productId: string) {
-    const product = await this.prisma.product.findUnique({
-      where: { id: productId },
-      include: {
-        variants: {
-          orderBy: { position: 'asc' },
-          include: { images: true },
-        },
-      },
-    });
-
+    const product = await this.variantRepository.getVariantsByProductId(productId);
     if (!product) throw new NotFoundException('Product not found');
     return product.variants;
   }
@@ -365,18 +239,14 @@ export class ProductsService {
       throw new BadRequestException('Variants payload must be an array');
     }
 
-    const product = await this.prisma.product.findUnique({
-      where: { id: productId },
-      include: { variants: true },
-    });
-
+    const product = await this.variantRepository.getProductWithVariants(productId);
     if (!product) throw new NotFoundException('Product not found');
 
     this.validateIncomingVariantSkus(variants);
 
     return this.prisma.$transaction(async (tx) => {
-      await this.assertVariantSkusAvailable(tx, variants);
-      return this.syncVariants(tx, productId, product.variants, variants);
+      await this.variantRepository.assertVariantSkusAvailable(tx, variants);
+      return this.variantRepository.syncVariants(tx, productId, product.variants, variants);
     });
   }
 
@@ -389,88 +259,6 @@ export class ProductsService {
     if (incomingSkus.length !== uniqueSkus.size) {
       throw new BadRequestException('Duplicate SKUs are not allowed within the same product');
     }
-  }
-
-  private async assertVariantSkusAvailable(tx: Prisma.TransactionClient, variants: any[]) {
-    const incomingSkus = variants
-      .map(v => v.sku?.trim())
-      .filter((sku): sku is string => !!sku);
-
-    if (incomingSkus.length === 0) return;
-
-    const incomingIds = variants
-      .map(v => v.id)
-      .filter((id): id is string => !!id);
-
-    const duplicateSkus = await tx.productVariant.findMany({
-      where: {
-        sku: { in: incomingSkus },
-        id: { notIn: incomingIds },
-      },
-      select: { sku: true },
-    });
-
-    if (duplicateSkus.length > 0) {
-      throw new BadRequestException(
-        `The following SKUs are already used by another product: ${duplicateSkus.map(v => v.sku).join(', ')}`,
-      );
-    }
-  }
-
-  private async syncVariants(
-    tx: Prisma.TransactionClient,
-    productId: string,
-    existingVariants: Array<{ id: string }>,
-    variants: any[],
-  ) {
-    const existingIds = existingVariants.map(v => v.id);
-    const incomingIds = variants.filter(v => v.id).map(v => v.id);
-    const idsToDelete = existingIds.filter(id => !incomingIds.includes(id));
-
-    if (idsToDelete.length > 0) {
-      const inOrders = await tx.orderItem.findMany({
-        where: { variantId: { in: idsToDelete } },
-        select: { variantId: true },
-      });
-      const orderVariantIds = inOrders.map(oi => oi.variantId);
-      const safeToDelete = idsToDelete.filter(id => !orderVariantIds.includes(id));
-
-      if (safeToDelete.length > 0) {
-        await tx.productVariant.deleteMany({ where: { id: { in: safeToDelete } } });
-      }
-    }
-
-    return Promise.all(variants.map((v, index) => {
-      const variantData = {
-        title: v.title,
-        sku: (v.sku && typeof v.sku === 'string' && v.sku.trim() !== '') ? v.sku.trim() : null,
-        price: v.price,
-        compareAtPrice: v.compareAtPrice || null,
-        inventoryQuantity: v.inventoryQuantity || 0,
-        position: index,
-        selectedOptions: v.selectedOptions || [],
-      };
-
-      if (v.id && existingIds.includes(v.id)) {
-        return tx.productVariant.update({ where: { id: v.id }, data: variantData });
-      }
-
-      return tx.productVariant.create({ data: { ...variantData, productId } });
-    }));
-  }
-
-  private async getStatusCounts() {
-    const statusCounts = await this.prisma.product.groupBy({
-      by: ['status'],
-      _count: { _all: true },
-    });
-
-    const counts = { active: 0, draft: 0, archived: 0 };
-    for (const row of statusCounts) {
-      counts[String(row.status).toLowerCase()] = row._count._all;
-    }
-
-    return counts;
   }
 
   private getSortStrategy(sort: ProductSortType): Prisma.ProductOrderByWithRelationInput {
