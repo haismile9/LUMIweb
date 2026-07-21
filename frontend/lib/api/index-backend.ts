@@ -13,9 +13,19 @@ import type {
   SEO,
 } from './types';
 
-// Map sort keys from frontend to backend format
-function mapSortKey(sortKey?: ProductSortKey | ProductCollectionSortKey, reverse?: boolean): string {
-  // Backend accepted values: COLLECTION_DEFAULT, PRICE_ASC, PRICE_DESC, TITLE_ASC, CREATED
+// Map sort keys from frontend to backend format for Products
+function mapProductSortKey(sortKey?: ProductSortKey, reverse?: boolean): string {
+  if (sortKey === 'PRICE') {
+    return reverse ? 'PRICE_DESC' : 'PRICE_ASC';
+  }
+  if (sortKey === 'TITLE') {
+    return reverse ? 'TITLE_DESC' : 'TITLE_ASC';
+  }
+  return reverse ? 'CREATED_ASC' : 'CREATED_DESC';
+}
+
+// Map sort keys from frontend to backend format for Collection Products
+function mapCollectionSortKey(sortKey?: ProductCollectionSortKey, reverse?: boolean): string {
   if (sortKey === 'PRICE') {
     return reverse ? 'PRICE_DESC' : 'PRICE_ASC';
   }
@@ -68,26 +78,6 @@ function transformBackendProduct(backendProduct: any): Product {
     selectedOptions: variant.selectedOptions || [],
   }));
 
-  // Fix: If a product has multiple variants but no options were explicitly created (e.g. from Admin UI),
-  // we auto-generate a generic "Phân loại" option so the frontend can still render the variant selector.
-  if (options.length === 0 && variants.length > 1) {
-    options = [{
-      id: 'default-option',
-      name: 'Phân loại',
-      values: variants.map(v => ({
-        id: v.title.toLowerCase().replace(/\s+/g, '-'),
-        name: v.title,
-      }))
-    }];
-
-    // We also need to map each variant's selectedOptions to this generic option
-    variants = variants.map(v => ({
-      ...v,
-      selectedOptions: v.selectedOptions && v.selectedOptions.length > 0 
-        ? v.selectedOptions 
-        : [{ name: 'Phân loại', value: v.title }]
-    }));
-  }
 
   const seo: SEO = {
     title: backendProduct.seo?.title || backendProduct.seoTitle || backendProduct.title,
@@ -182,7 +172,7 @@ export async function getProducts(params: {
   query?: string;
 }): Promise<Product[]> {
   try {
-    const sort = mapSortKey(params.sortKey, params.reverse);
+    const sort = mapProductSortKey(params.sortKey, params.reverse);
     const response = await backendAPI.getProducts({
       limit: params.limit || 20,
       sort,
@@ -204,7 +194,7 @@ export async function getCollectionProducts(params: {
   query?: string;
 }): Promise<Product[]> {
   try {
-    const sort = mapSortKey(params.sortKey, params.reverse);
+    const sort = mapCollectionSortKey(params.sortKey, params.reverse);
     const response = await backendAPI.getCollectionProducts(params.collection, {
       limit: params.limit || 20,
       sort,

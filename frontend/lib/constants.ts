@@ -61,6 +61,20 @@ export const COLOR_MAP: Record<string, string> = {
   stone: '#78716c',
   zinc: '#71717a',
 
+  // Vietnamese basic colors
+  'đỏ': '#ef4444',
+  'xanh dương': '#3b82f6',
+  'xanh lá': '#22c55e',
+  'vàng': '#eab308',
+  'cam': '#f97316',
+  'tím': '#a855f7',
+  'hồng': '#ec4899',
+  'đen': '#000000',
+  'trắng': '#ffffff',
+  'xám': '#6b7280',
+  'ghi': '#6b7280',
+  'nâu': '#92400e',
+  
   // Additional common variations
   'light-blue': '#38bdf8',
   'dark-blue': '#1e40af',

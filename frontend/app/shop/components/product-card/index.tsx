@@ -13,10 +13,9 @@ import arrowIcon from '@/components/icons/Y2k/Arrow-white.png';
 
 export const ProductCard = ({ product }: { product: Product }) => {
   const hasNoOptions = product.options.length === 0;
-  const hasOneOptionWithOneValue = product.options.length === 1 && product.options[0].values.length === 1;
-  const justHasColorOption = product.options.length === 1 && product.options[0].name.toLowerCase() === 'color';
+  const hasOnlyOneOption = product.options.length === 1;
 
-  const renderInCardAddToCart = hasNoOptions || hasOneOptionWithOneValue || justHasColorOption;
+  const renderInCardAddToCart = hasNoOptions || hasOnlyOneOption;
 
   return (
     <div className="relative w-full aspect-[3/4] md:aspect-square bg-muted group overflow-hidden">

@@ -74,7 +74,6 @@ export function AddToCartButton({
 
   const getButtonText = () => {
     if (!product.availableForSale) return 'Hết hàng';
-    if (!resolvedVariant) return 'Chọn phân loại';
     return 'Thêm vào giỏ';
   };
 
@@ -120,7 +119,6 @@ export function AddToCartButton({
     >
       <Button
         type="submit"
-        aria-label={!resolvedVariant ? 'Chọn phân loại' : 'Thêm vào giỏ'}
         disabled={isDisabled}
         className={iconOnly ? undefined : 'flex relative justify-between items-center w-full'}
         variant={(buttonProps as any).variant ?? 'accent'}

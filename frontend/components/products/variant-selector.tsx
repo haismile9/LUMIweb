@@ -120,11 +120,11 @@ else {
       })
     : [];
 
-  const isColorOption = optionNameLowerCase === 'color';
+  const isColorOption = optionNameLowerCase.includes('color') || optionNameLowerCase.includes('colour') || optionNameLowerCase.includes('màu');
 
   return (
     <dl className={variantOptionSelectorVariants({ variant })}>
-      <dt className="text-base font-semibold leading-8">{option.name}</dt>
+      <dt className="text-sm font-medium text-muted-foreground">{option.name}</dt>
       <dd className="flex flex-wrap gap-2">
         {option.values.map(value => {
           const currentState = selectedOptions;

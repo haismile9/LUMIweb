@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Form, Input, InputNumber, Select, Upload, Switch, Space, Button, Card, Alert } from 'antd';
+import { Form, Input, Select, Upload, Switch, Space, Button, Card, Alert } from 'antd';
 import type { FormProps, UploadFile, UploadProps } from 'antd';
 import { PlusOutlined, InboxOutlined, DeleteOutlined } from '@ant-design/icons';
 import { productsAPI } from '@/features/products/services/productsApi';
@@ -8,6 +8,7 @@ import { categoriesAPI } from '@/features/categories/services/categoriesApi';
 import { storageAPI } from '@/features/storage/services/storageApi';
 import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
+import { AutoVariantsManager } from '../components/AutoVariantsManager';
 
 const { TextArea } = Input;
 
@@ -15,6 +16,7 @@ interface ProductFormValues {
   title: string;
   handle: string;
   description: string;
+  descriptionHtml: string;
   categoryId: string;
   status: string;
   availableForSale: boolean;
@@ -41,9 +43,6 @@ export default function ProductCreateAnt() {
   const [categories, setCategories] = useState<any[]>([]);
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const handleValue = Form.useWatch('handle', form);
-  const currentOptions = Form.useWatch('options', form) || [];
-  
-  const [newOptionName, setNewOptionName] = useState('');
 
   useEffect(() => {
     fetchCategories();
@@ -140,7 +139,7 @@ export default function ProductCreateAnt() {
         title: values.title,
         handle: values.handle,
         description: values.description || '',
-        descriptionHtml: values.description || '',
+        descriptionHtml: values.descriptionHtml || '',
         categoryId: values.categoryId || '',
         status: values.status || 'DRAFT',
         availableForSale: values.availableForSale ?? true,
@@ -149,11 +148,13 @@ export default function ProductCreateAnt() {
         seoTitle: values.seoTitle || '',
         seoDescription: values.seoDescription || '',
         images: uploadedImages,
-        options: (values.options || []).map((opt, index) => ({
-          name: opt.name,
-          position: index,
-          values: opt.values || [],
-        })),
+        options: (values.options || [])
+          .filter((opt: any) => opt.name && opt.name.trim() !== '')
+          .map((opt: any, index: number) => ({
+            name: opt.name.trim(),
+            position: index,
+            values: (opt.values || []).filter((v: string) => v && v.trim() !== '').map((v: string) => v.trim()),
+          })),
         variants: (values.variants || []).map((variant) => {
           const selectedOptions = (values.options || []).map((opt) => ({
             name: opt.name,
@@ -240,10 +241,19 @@ export default function ProductCreateAnt() {
               </Form.Item>
 
               <Form.Item
-                label="Mô tả"
+                label="Mô tả ngắn"
                 name="description"
+                extra="Sẽ hiển thị trong ô thông tin cạnh tên và giá sản phẩm."
               >
-                <TextArea rows={5} />
+                <TextArea rows={3} placeholder="Mô tả tóm tắt..." />
+              </Form.Item>
+
+              <Form.Item
+                label="Mô tả chi tiết"
+                name="descriptionHtml"
+                extra="Sẽ hiển thị chi tiết ở phần dưới của trang."
+              >
+                <TextArea rows={8} placeholder="Nhập mô tả chi tiết, đặc điểm nổi bật..." />
               </Form.Item>
             </Card>
 
@@ -262,56 +272,16 @@ export default function ProductCreateAnt() {
 
             {/* Product Options */}
             <Card 
-              title="Tùy chọn sản phẩm" 
-              extra={<span className="text-sm text-gray-500">Tạo các tùy chọn như Màu sắc, Kích thước</span>}
+              title="Biến thể" 
+              extra={<span className="text-sm text-gray-500">Thêm biến thể như Màu sắc, Kích thước</span>}
             >
               <Form.List name="options">
                 {(fields, { add, remove }) => (
                   <div className="space-y-4">
-                    <Space.Compact style={{ width: '100%' }}>
-                      <Input
-                        placeholder="Tên tùy chọn (VD: Màu sắc)"
-                        value={newOptionName}
-                        onChange={(e) => setNewOptionName(e.target.value)}
-                        onPressEnter={(e) => {
-                          e.preventDefault();
-                          if (!newOptionName.trim()) {
-                            toast.error('Vui lòng nhập tên tùy chọn');
-                            return;
-                          }
-                          const currentOpts = form.getFieldValue('options') || [];
-                          if (currentOpts.some((opt: any) => opt.name === newOptionName.trim())) {
-                            toast.error('Tên tùy chọn đã tồn tại');
-                            return;
-                          }
-                          add({ name: newOptionName.trim(), values: [] });
-                          setNewOptionName('');
-                        }}
-                      />
-                      <Button 
-                        type="primary" 
-                        onClick={() => {
-                          if (!newOptionName.trim()) {
-                            toast.error('Vui lòng nhập tên tùy chọn');
-                            return;
-                          }
-                          const currentOpts = form.getFieldValue('options') || [];
-                          if (currentOpts.some((opt: any) => opt.name === newOptionName.trim())) {
-                            toast.error('Tên tùy chọn đã tồn tại');
-                            return;
-                          }
-                          add({ name: newOptionName.trim(), values: [] });
-                          setNewOptionName('');
-                        }}
-                      >
-                        Thêm tùy chọn
-                      </Button>
-                    </Space.Compact>
-
                     {fields.map(({ key, name }) => (
-                      <div key={key} className="border rounded-lg p-4 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h4 className="font-medium">{form.getFieldValue(['options', name, 'name'])}</h4>
+                      <div key={key} className="border rounded-lg p-4 space-y-3 bg-gray-50">
+                        <div className="flex items-center justify-between border-b pb-2">
+                          <h4 className="font-medium text-gray-700">Biến thể</h4>
                           <Button
                             type="text"
                             danger
@@ -320,16 +290,64 @@ export default function ProductCreateAnt() {
                           />
                         </div>
 
-                        <Form.Item name={[name, 'values']} noStyle>
-                          <Select
-                            mode="tags"
-                            placeholder="Nhập giá trị và Enter (VD: Đỏ, Xanh)"
-                            style={{ width: '100%' }}
-                            open={false}
-                          />
-                        </Form.Item>
+                        <div>
+                          <div className="mb-1">
+                            <span className="text-red-500 mr-1">*</span>Tên biến thể
+                          </div>
+                          <Form.Item 
+                            name={[name, 'name']} 
+                            rules={[{ required: true, message: 'Vui lòng nhập tên biến thể' }]}
+                            className="mb-0"
+                          >
+                            <Input placeholder="Màu sắc, Kích thước, v.v." />
+                          </Form.Item>
+                        </div>
+
+                        <div>
+                          <div className="mb-1">
+                            <span className="text-red-500 mr-1">*</span>Tùy chọn
+                          </div>
+                          <Form.List name={[name, 'values']}>
+                          {(subFields, { add: addSub, remove: removeSub }) => (
+                            <div className="space-y-2 mt-3">
+                              {subFields.map((subField) => (
+                                <Space.Compact key={subField.key} style={{ width: '100%' }}>
+                                  <Form.Item
+                                    name={subField.name}
+                                    noStyle
+                                    rules={[{ required: true, message: 'Vui lòng nhập giá trị' }]}
+                                  >
+                                    <Input placeholder="Nhập giá trị (VD: Đen)" />
+                                  </Form.Item>
+                                  <Button
+                                    onClick={() => removeSub(subField.name)}
+                                    icon={<DeleteOutlined />}
+                                  />
+                                </Space.Compact>
+                              ))}
+                              <Button
+                                type="dashed"
+                                onClick={() => addSub('')}
+                                block
+                                icon={<PlusOutlined />}
+                              >
+                                Thêm tùy chọn
+                              </Button>
+                            </div>
+                          )}
+                        </Form.List>
+                        </div>
                       </div>
                     ))}
+
+                    <Button 
+                      type="dashed" 
+                      onClick={() => add({ name: '', values: [] })} 
+                      block 
+                      icon={<PlusOutlined />}
+                    >
+                      Thêm biến thể
+                    </Button>
                   </div>
                 )}
               </Form.List>
@@ -337,105 +355,12 @@ export default function ProductCreateAnt() {
 
             {/* Variants */}
             <Card 
-              title="Biến thể sản phẩm"
-              extra={<span className="text-sm text-gray-500">Thêm các biến thể dựa trên các tùy chọn đã tạo</span>}
+              title="Danh sách SKU"
+              extra={<span className="text-sm text-gray-500">Danh sách các phân loại hàng của bạn</span>}
             >
-              <Form.List name="variants">
-                {(fields, { add, remove }) => (
-                  <div className="space-y-4">
-                    {fields.map(({ key, name }) => (
-                      <div key={key} className="border rounded-lg p-4 space-y-4">
-                        <div className="flex items-center justify-between">
-                          <h4 className="font-medium">Variant {name + 1}</h4>
-                          {fields.length > 1 && (
-                            <Button
-                              type="text"
-                              danger
-                              icon={<DeleteOutlined />}
-                              onClick={() => remove(name)}
-                            />
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                          <Form.Item
-                            label="Tên biến thể"
-                            name={[name, 'title']}
-                            rules={[{ required: true, message: 'Vui lòng nhập tên' }]}
-                          >
-                            <Input />
-                          </Form.Item>
-                          <Form.Item
-                            label="SKU"
-                            name={[name, 'sku']}
-                          >
-                            <Input />
-                          </Form.Item>
-                        </div>
-
-                        {currentOptions.length > 0 && (
-                          <div className="grid grid-cols-2 gap-4">
-                            {currentOptions.map((option: any) => (
-                              <Form.Item
-                                key={option.name}
-                                label={option.name}
-                                name={[name, 'selectedOptionsMap', option.name]}
-                              >
-                                <Select placeholder={`Chọn ${option.name}`}>
-                                  {(option.values || []).map((val: string) => (
-                                    <Select.Option key={val} value={val}>
-                                      {val}
-                                    </Select.Option>
-                                  ))}
-                                </Select>
-                              </Form.Item>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="grid grid-cols-3 gap-4">
-                          <Form.Item
-                            label="Giá *"
-                            name={[name, 'price']}
-                            rules={[{ required: true, message: 'Vui lòng nhập giá' }]}
-                          >
-                            <InputNumber
-                              className="w-full"
-                              min={0}
-                              formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                              parser={(value) => Number(value!.replace(/,/g, '')) as any}
-                            />
-                          </Form.Item>
-                          <Form.Item
-                            label="Giá so sánh"
-                            name={[name, 'compareAtPrice']}
-                          >
-                            <InputNumber
-                              className="w-full"
-                              min={0}
-                              formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                              parser={(value) => Number(value!.replace(/,/g, '')) as any}
-                            />
-                          </Form.Item>
-                          <Form.Item
-                            label="Tồn kho"
-                            name={[name, 'inventoryQuantity']}
-                          >
-                            <InputNumber
-                              className="w-full"
-                              min={0}
-                            />
-                          </Form.Item>
-                        </div>
-                      </div>
-                    ))}
-
-                    <Button type="dashed" onClick={() => add({ title: `Variant ${fields.length + 1}`, price: 0, inventoryQuantity: 0 })} block icon={<PlusOutlined />}>
-                      Thêm biến thể
-                    </Button>
-                  </div>
-                )}
-              </Form.List>
+              <Form.Item name="variants" noStyle>
+                <AutoVariantsManager form={form} />
+              </Form.Item>
             </Card>
 
             {/* SEO */}

@@ -1,16 +1,36 @@
 import api from '@/lib/axios';
 
+export interface Collection {
+  id: string;
+  title: string;
+  handle: string;
+  description?: string;
+  imageUrl?: string;
+  imageAlt?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  isVisible: boolean;
+  isFeatured: boolean;
+  position: number;
+  productCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CollectionsResponse {
+  data: Collection[];
+}
 export const collectionsAPI = {
   getAll: async (params?: {
     isFeatured?: boolean;
     isVisible?: boolean;
-  }) => {
-    const response = await api.get<any>('/collections', { params });
+  }): Promise<CollectionsResponse> => {
+    const response = await api.get<CollectionsResponse>('/collections', { params });
     return response.data;
   },
 
-  getById: async (id: string) => {
-    const response = await api.get<any>(`/collections/id/${id}`);
+  getById: async (id: string): Promise<Collection> => {
+    const response = await api.get<Collection>(`/collections/id/${id}`);
     return response.data;
   },
 
@@ -23,13 +43,13 @@ export const collectionsAPI = {
     isVisible?: boolean;
     sortOrder?: string;
     seo?: { title?: string; description?: string };
-  }) => {
-    const response = await api.post<any>('/collections', data);
+  }): Promise<Collection> => {
+    const response = await api.post<Collection>('/collections', data);
     return response.data;
   },
 
-  update: async (id: string, data: any) => {
-    const response = await api.put<any>(`/collections/${id}`, data);
+  update: async (id: string, data: Partial<Collection>): Promise<Collection> => {
+    const response = await api.put<Collection>(`/collections/${id}`, data);
     return response.data;
   },
 

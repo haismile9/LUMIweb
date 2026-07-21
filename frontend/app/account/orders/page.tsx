@@ -33,13 +33,10 @@ export default function OrdersPage() {
 
   useEffect(() => {
     fetchOrders();
-  }, [page, isAuthenticated]);
+  }, [page]);
 
   const fetchOrders = async () => {
-    if (!isAuthenticated) {
-      router.push('/login');
-      return;
-    }
+
 
     setLoading(true);
 
@@ -124,7 +121,7 @@ export default function OrdersPage() {
 
       <div className="space-y-4">
         {orders.map((order) => (
-          <Card key={order.id}>
+          <Card key={order.id} className="bg-white border-border shadow-sm hover:border-primary/50 hover:shadow-md transition-all duration-200">
             <CardHeader>
               <div className="flex items-start justify-between">
                 <div>
@@ -145,7 +142,7 @@ export default function OrdersPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-muted-foreground">Tổng tiền</p>
-                    <p className="text-lg font-bold">
+                    <p className="text-lg font-bold text-primary">
                       {formatPrice(order.total, 'VND')}
                     </p>
                   </div>

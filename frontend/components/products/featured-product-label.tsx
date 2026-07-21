@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge } from '../ui/badge';
-import { cn } from '@/lib/utils';
+import { cn, formatPrice } from '@/lib/utils';
 import { Product } from '@/lib/api/types';
 import { AddToCart, AddToCartButton } from '../cart/add-to-cart';
 import { Suspense } from 'react';
@@ -37,10 +37,10 @@ export function FeaturedProductLabel({
           ) : null}
           <p className="text-sm font-medium line-clamp-3">{product.description}</p>
         </div>
-         <div className="flex col-span-1 gap-3 items-center text-2xl font-semibold">
-          ${Number(product.priceRange.minVariantPrice.amount)}
+        <div className="flex col-span-1 gap-3 items-center text-2xl font-semibold">
+          {formatPrice(product.priceRange.minVariantPrice.amount, product.priceRange.minVariantPrice.currencyCode)}
           {product.compareAtPrice && (
-            <span className="line-through opacity-30">${Number(product.compareAtPrice.amount)}</span>
+            <span className="line-through opacity-30">{formatPrice(product.compareAtPrice.amount, product.compareAtPrice.currencyCode)}</span>
           )}
         </div>
         <div className="col-span-1">
@@ -71,9 +71,9 @@ export function FeaturedProductLabel({
             {product.title}
           </Link>
           <div className="flex gap-2 items-center text-base font-semibold">
-            ${Number(product.priceRange.minVariantPrice.amount)}
+            {formatPrice(product.priceRange.minVariantPrice.amount, product.priceRange.minVariantPrice.currencyCode)}
             {product.compareAtPrice && (
-              <span className="text-sm line-through opacity-30">${Number(product.compareAtPrice.amount)}</span>
+              <span className="text-sm line-through opacity-30">{formatPrice(product.compareAtPrice.amount, product.compareAtPrice.currencyCode)}</span>
             )}
           </div>
         </div>

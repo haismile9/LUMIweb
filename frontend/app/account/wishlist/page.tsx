@@ -30,13 +30,10 @@ export default function WishlistPage() {
 
   useEffect(() => {
     fetchWishlist();
-  }, [page, isAuthenticated]);
+  }, [page]);
 
   const fetchWishlist = async () => {
-    if (!isAuthenticated) {
-      router.push('/login');
-      return;
-    }
+
 
     setLoading(true);
 
@@ -118,14 +115,14 @@ export default function WishlistPage() {
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
-          <Card key={item.id} className="overflow-hidden">
+          <Card key={item.id} className="bg-white border-border shadow-sm hover:border-primary/50 hover:shadow-md transition-all duration-200 overflow-hidden group">
             <Link href={`/product/${item.product.handle}`}>
               <div className="relative aspect-square">
                 <Image
                   src={item.product.images?.[0]?.url || '/placeholder.png'}
                   alt={item.product.title}
                   fill
-                  className="object-cover"
+                  className="object-cover group-hover:scale-105 transition-transform duration-300"
                 />
               </div>
             </Link>

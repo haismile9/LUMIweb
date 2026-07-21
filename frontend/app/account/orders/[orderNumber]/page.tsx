@@ -79,19 +79,14 @@ export default function OrderDetailPage() {
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<OrderItem | null>(null);
   const [rating, setRating] = useState(5);
-  const [reviewTitle, setReviewTitle] = useState('');
   const [reviewContent, setReviewContent] = useState('');
   const [hoverRating, setHoverRating] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [reviewError, setReviewError] = useState('');
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      router.push('/login');
-      return;
-    }
     fetchOrderDetail();
-  }, [isAuthenticated, orderNumber]);
+  }, [orderNumber]);
 
   const fetchOrderDetail = async () => {
     setLoading(true);
@@ -164,7 +159,6 @@ export default function OrderDetailPage() {
         body: JSON.stringify({
           productId: selectedProduct.productId,
           rating,
-          title: reviewTitle,
           content: reviewContent,
         }),
       });
@@ -178,7 +172,6 @@ export default function OrderDetailPage() {
       setReviewDialogOpen(false);
       setSelectedProduct(null);
       setRating(5);
-      setReviewTitle('');
       setReviewContent('');
       
       // Refresh review status
@@ -199,7 +192,6 @@ export default function OrderDetailPage() {
   const openReviewDialog = (item: OrderItem) => {
     setSelectedProduct(item);
     setRating(5);
-    setReviewTitle('');
     setReviewContent('');
     setReviewError('');
     setReviewDialogOpen(true);
@@ -552,18 +544,6 @@ export default function OrderDetailPage() {
                             </div>
                           </div>
 
-                          {/* Title */}
-                          <div>
-                            <Label htmlFor="review-title">Tiêu đề đánh giá</Label>
-                            <Input
-                              id="review-title"
-                              value={reviewTitle}
-                              onChange={(e) => setReviewTitle(e.target.value)}
-                              placeholder="Tóm tắt đánh giá của bạn"
-                              className="mt-1"
-                            />
-                          </div>
-
                           {/* Content */}
                           <div>
                             <Label htmlFor="review-content">Nội dung đánh giá</Label>
@@ -597,7 +577,7 @@ export default function OrderDetailPage() {
                             <Button
                               className="flex-1"
                               onClick={handleReviewSubmit}
-                              disabled={submitting || !reviewTitle.trim() || !reviewContent.trim()}
+                              disabled={submitting || !reviewContent.trim()}
                             >
                               {submitting ? 'Gửi...' : 'Gửi đánh giá'}
                             </Button>

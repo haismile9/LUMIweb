@@ -22,19 +22,9 @@ import {
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useCollectionsQuery, useDeleteCollectionMutation } from '../hooks/useCollections';
+import { Collection } from '../services/collectionsApi';
 
 const { Title, Text } = Typography;
-
-interface Collection {
-  id: number;
-  title?: string;
-  name?: string;
-  handle?: string;
-  slug?: string;
-  isVisible: boolean;
-  isFeatured?: boolean;
-  _count?: { products?: number };
-}
 
 export default function CollectionsList() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -43,7 +33,7 @@ export default function CollectionsList() {
   const { data, isLoading: loading, error } = useCollectionsQuery();
   const deleteMutation = useDeleteCollectionMutation();
 
-  const collections: Collection[] = data?.collections || data?.data || [];
+  const collections: Collection[] = (data as any)?.collections || (data as any)?.data || [];
 
   useEffect(() => {
     if (error) {
@@ -63,7 +53,7 @@ export default function CollectionsList() {
   };
 
   const filteredCollections = collections.filter((col) =>
-    (col.title || col.name || '').toLowerCase().includes(searchQuery.toLowerCase())
+    (col.title || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const columns: ColumnsType<Collection> = [
@@ -73,7 +63,7 @@ export default function CollectionsList() {
       key: 'title',
       render: (title, record) => (
         <Space size="small">
-          <Text strong>{title || record.name}</Text>
+          <Text strong>{title}</Text>
           {record.isFeatured && (
             <StarFilled style={{ color: '#fadb14', fontSize: 16 }} />
           )}
@@ -84,15 +74,15 @@ export default function CollectionsList() {
       title: 'Slug',
       dataIndex: 'handle',
       key: 'handle',
-      render: (handle, record) => (
+      render: (handle) => (
         <Tag style={{ fontFamily: 'monospace' }}>
-          {handle || record.slug}
+          {handle}
         </Tag>
       ),
     },
     {
       title: 'Sản phẩm',
-      dataIndex: ['_count', 'products'],
+      dataIndex: 'productCount',
       key: 'products',
       width: 120,
       render: (count) => <Tag color="blue">{count || 0} sản phẩm</Tag>,
@@ -130,7 +120,7 @@ export default function CollectionsList() {
               type="text"
               danger
               icon={<DeleteOutlined />}
-              onClick={() => handleDelete(record.id)}
+              onClick={() => handleDelete(record.id as any)}
               loading={deleteMutation.isPending && deleteMutation.variables === record.id.toString()}
             />
           </Tooltip>

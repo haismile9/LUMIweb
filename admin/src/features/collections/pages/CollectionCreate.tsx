@@ -1,23 +1,11 @@
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Form,
-  Input,
-  Button,
-  Card,
-  Switch,
-  Space,
-  Typography,
-  Row,
-  Col,
-} from 'antd';
-import {
-  ArrowLeftOutlined,
-  SaveOutlined,
-} from '@ant-design/icons';
+import { Form, Button, Typography, Space } from 'antd';
+import { ArrowLeftOutlined, SaveOutlined } from '@ant-design/icons';
 import { useCreateCollectionMutation } from '../hooks/useCollections';
+import { CollectionForm } from '../components/CollectionForm';
 
 const { Title } = Typography;
-const { TextArea } = Input;
 
 export default function CollectionCreate() {
   const navigate = useNavigate();
@@ -51,6 +39,32 @@ export default function CollectionCreate() {
     });
   };
 
+  useEffect(() => {
+    form.setFieldsValue({
+      isVisible: true,
+      isFeatured: false,
+    });
+  }, [form]);
+
+  const ActionsNode = (
+    <Space direction="vertical" style={{ width: '100%' }}>
+      <Button
+        type="primary"
+        htmlType="submit"
+        loading={createMutation.isPending}
+        icon={<SaveOutlined />}
+        block
+        size="large"
+      >
+        Tạo bộ sưu tập
+      </Button>
+
+      <Button onClick={() => navigate('/collections')} block disabled={createMutation.isPending}>
+        Hủy
+      </Button>
+    </Space>
+  );
+
   return (
     <div style={{ maxWidth: 1200, margin: '0 auto' }}>
       {/* Header */}
@@ -64,91 +78,12 @@ export default function CollectionCreate() {
         </Title>
       </div>
 
-      <Form
+      <CollectionForm
         form={form}
-        layout="vertical"
         onFinish={handleSubmit}
-        initialValues={{
-          isVisible: true,
-          isFeatured: false,
-        }}
-      >
-        <Row gutter={24}>
-          {/* Main Content */}
-          <Col xs={24} lg={16}>
-            <Card title="Thông tin cơ bản">
-              <Form.Item
-                label="Tên bộ sưu tập"
-                name="title"
-                rules={[{ required: true, message: 'Vui lòng nhập tên bộ sưu tập' }]}
-              >
-                <Input
-                  placeholder="Ví dụ: Bộ sưu tập Mùa Hè"
-                  onChange={handleNameChange}
-                />
-              </Form.Item>
-
-              <Form.Item
-                label="Handle"
-                name="handle"
-                rules={[{ required: true, message: 'Vui lòng nhập handle' }]}
-                extra={`URL thân thiện: /collections/${form.getFieldValue('handle') || 'slug'}`}
-              >
-                <Input placeholder="bo-suu-tap-mua-he" />
-              </Form.Item>
-
-              <Form.Item label="Mô tả" name="description">
-                <TextArea
-                  rows={5}
-                  placeholder="Mô tả ngắn về bộ sưu tập..."
-                  showCount
-                  maxLength={500}
-                />
-              </Form.Item>
-            </Card>
-          </Col>
-
-          {/* Sidebar */}
-          <Col xs={24} lg={8}>
-            <Space direction="vertical" size="large" style={{ width: '100%' }}>
-              <Card title="Trạng thái">
-                <Form.Item
-                  name="isVisible"
-                  valuePropName="checked"
-                  style={{ marginBottom: 16 }}
-                >
-                  <Space>
-                    <Switch />
-                    <span>Hiển thị</span>
-                  </Space>
-                </Form.Item>
-
-                <Form.Item name="isFeatured" valuePropName="checked" style={{ marginBottom: 0 }}>
-                  <Space>
-                    <Switch />
-                    <span>Nổi bật</span>
-                  </Space>
-                </Form.Item>
-              </Card>
-
-              <Button
-                type="primary"
-                htmlType="submit"
-                loading={createMutation.isPending}
-                icon={<SaveOutlined />}
-                block
-                size="large"
-              >
-                Tạo bộ sưu tập
-              </Button>
-
-              <Button onClick={() => navigate('/collections')} block disabled={createMutation.isPending}>
-                Hủy
-              </Button>
-            </Space>
-          </Col>
-        </Row>
-      </Form>
+        onTitleChange={handleNameChange}
+        actionsNode={ActionsNode}
+      />
     </div>
   );
 }

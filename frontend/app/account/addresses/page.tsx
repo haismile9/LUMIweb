@@ -169,14 +169,14 @@ export default function AddressesPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {addresses.map((address) => (
-            <Card key={address.id}>
+            <Card key={address.id} className="bg-white border-border shadow-sm hover:border-primary/50 hover:shadow-md transition-all duration-200">
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <CardTitle className="text-base">
                     {address.name}
                   </CardTitle>
                   {address.isDefault && (
-                    <Badge variant="secondary">
+                    <Badge variant="outline" className="bg-accent text-primary border-none shadow-sm">
                       <Check className="mr-1 h-3 w-3" />
                       Mặc định
                     </Badge>

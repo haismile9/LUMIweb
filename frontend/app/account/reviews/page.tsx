@@ -37,13 +37,10 @@ export default function ReviewsPage() {
 
   useEffect(() => {
     fetchReviews();
-  }, [page, isAuthenticated]);
+  }, [page]);
 
   const fetchReviews = async () => {
-    if (!isAuthenticated) {
-      router.push('/login');
-      return;
-    }
+
 
     setLoading(true);
 
@@ -108,7 +105,7 @@ export default function ReviewsPage() {
 
       <div className="space-y-4">
         {reviews.map((review) => (
-          <Card key={review.id}>
+          <Card key={review.id} className="bg-white border-border shadow-sm hover:border-primary/50 hover:shadow-md transition-all duration-200">
             <CardContent className="p-6">
               <div className="flex gap-4">
                 {review.product.featuredImage && (

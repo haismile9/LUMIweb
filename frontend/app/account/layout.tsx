@@ -12,7 +12,8 @@ import {
   Star, 
   Settings, 
   Monitor,
-  LogOut
+  LogOut,
+  ChevronRight
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
@@ -23,39 +24,29 @@ import wishlistActiveIcon from '@/components/icons/Y2k/Wishlist-on.png';
 
 const accountLinks = [
   {
-    title: 'Tổng quan',
+    title: 'Thông tin cá nhân',
     href: '/account',
     icon: User,
   },
   {
-    title: 'Đơn hàng',
+    title: 'Lịch sử đơn hàng',
     href: '/account/orders',
     icon: ShoppingBag,
   },
   {
-    title: 'Địa chỉ',
+    title: 'Địa chỉ đã lưu',
     href: '/account/addresses',
     icon: MapPin,
   },
   {
-    title: 'Yêu thích',
+    title: 'Sản phẩm yêu thích',
     href: '/account/wishlist',
     icon: wishlistActiveIcon,
   },
   {
-    title: 'Đánh giá',
+    title: 'Đánh giá sản phẩm',
     href: '/account/reviews',
     icon: Star,
-  },
-  {
-    title: 'Phiên đăng nhập',
-    href: '/account/sessions',
-    icon: Monitor,
-  },
-  {
-    title: 'Cài đặt',
-    href: '/account/settings',
-    icon: Settings,
   },
 ];
 
@@ -67,6 +58,7 @@ export default function AccountLayout({
   const pathname = usePathname();
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const clearCart = useCartStore((state) => state.clearCart);
 
@@ -96,18 +88,32 @@ export default function AccountLayout({
     router.push('/login');
   };
 
-  return (
-    <div className="min-h-screen bg-gray-50 py-10">
-      <div className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold">Tài khoản của tôi</h1>
-          <p className="text-muted-foreground">Quản lý thông tin và đơn hàng của bạn</p>
-        </div>
+  const getInitial = (name: string) => {
+    if (!name) return 'U';
+    const parts = name.split(' ');
+    if (parts.length > 1) {
+      return parts[parts.length - 1].charAt(0).toUpperCase();
+    }
+    return name.charAt(0).toUpperCase();
+  };
 
-        <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
+  return (
+    <div className="min-h-screen bg-gray-50 pt-16 pb-10">
+      <div className="container mx-auto px-4 py-8">
+
+        <div className="grid gap-6 lg:grid-cols-[300px_1fr] items-start">
           {/* Sidebar */}
-          <aside className="space-y-2">
-            <nav className="flex flex-col space-y-1 rounded-lg border bg-white p-2">
+          <aside className="space-y-4">
+            {/* Top Card: User Info */}
+            <div className="rounded-xl border bg-white p-5 flex flex-col shadow-sm">
+              <div className="flex-1 overflow-hidden mb-2">
+                <h3 className="font-semibold text-xl truncate text-primary">{user?.name || 'Chưa cập nhật'}</h3>
+                <p className="text-sm text-muted-foreground truncate">{user?.email}</p>
+              </div>
+            </div>
+
+            {/* Menu Nav */}
+            <nav className="flex flex-col rounded-xl border bg-white overflow-hidden shadow-sm">
               {accountLinks.map((link) => {
                 const Icon = link.icon;
                 const isActive = pathname === link.href || (link.href !== '/account' && pathname.startsWith(link.href));
@@ -118,37 +124,41 @@ export default function AccountLayout({
                     key={link.href}
                     href={link.href}
                     className={cn(
-                      'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                      'flex items-center justify-between px-4 py-4 text-sm transition-colors border-b last:border-b-0',
                       isActive
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        ? 'bg-gray-50 font-semibold text-foreground'
+                        : 'font-medium text-foreground hover:bg-gray-50'
                     )}
                   >
-                    {isImage ? (
-                      <Image src={Icon} alt={link.title} width={24} height={24} className="h-4 w-4" />
-                    ) : (
-                      <Icon className="h-4 w-4" />
-                    )}
-                    {link.title}
+                    <div className="flex items-center gap-3">
+                      {isImage ? (
+                        <Image src={Icon} alt={link.title} width={20} height={20} className="h-5 w-5" />
+                      ) : (
+                        <Icon className="h-5 w-5" />
+                      )}
+                      {link.title}
+                    </div>
+                    <ChevronRight className="h-4 w-4 opacity-40" />
                   </Link>
                 );
               })}
               
-              <div className="my-2 border-t" />
-              
               <Button
                 variant="ghost"
-                className="w-full justify-start text-muted-foreground hover:text-foreground"
+                className="w-full justify-between px-4 py-4 h-auto font-medium text-foreground hover:bg-gray-50 rounded-none border-t"
                 onClick={handleLogout}
               >
-                <LogOut className="mr-3 h-4 w-4" />
-                Đăng xuất
+                <div className="flex items-center gap-3">
+                  <LogOut className="h-5 w-5" />
+                  Đăng xuất
+                </div>
+                <ChevronRight className="h-4 w-4 opacity-40" />
               </Button>
             </nav>
           </aside>
 
           {/* Main Content */}
-          <main className="rounded-lg border bg-white p-6">
+          <main className="min-h-[400px]">
             {children}
           </main>
         </div>

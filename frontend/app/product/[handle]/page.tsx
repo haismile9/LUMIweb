@@ -161,7 +161,9 @@ export default async function ProductPage(props: { params: Promise<{ handle: str
                 <h1 className="text-lg font-semibold lg:text-xl 2xl:text-2xl text-balance max-md:mb-4">
                   {product.title}
                 </h1>
-                <p className="text-sm font-medium">{product.description}</p>
+                {product.description && (
+                  <p className="text-sm font-medium text-muted-foreground leading-relaxed">{product.description}</p>
+                )}
                 <p className="flex gap-3 items-center text-lg font-semibold lg:text-xl 2xl:text-2xl max-md:mt-8">
                   {formatPrice(
                     product.priceRange.minVariantPrice.amount,

@@ -34,7 +34,7 @@ async function backendFetch<T>(
       ...options,
       headers,
       credentials: 'include',
-      next: { revalidate: 5 }, // ISR - revalidate every 5 seconds for fresh data
+      next: { revalidate: isDevelopment ? 0 : 5 }, // Disable cache in dev for immediate updates
     });
 
     if (!response.ok) {

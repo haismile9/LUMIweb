@@ -3,7 +3,7 @@ import { ProductCollectionSortKey, ProductSortKey } from './types';
 
 // Format price utility
 export const formatPrice = (price: string, currencyCode: string): string => {
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat('vi-VN', {
     style: 'currency',
     currency: currencyCode,
     currencyDisplay: 'narrowSymbol',
