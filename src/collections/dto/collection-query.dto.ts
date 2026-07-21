@@ -14,13 +14,13 @@ export class CollectionQueryDto {
   @ApiPropertyOptional({ example: true })
   @IsOptional()
   @IsBoolean()
-  @Transform(({ value }) => value === 'true')
+  @Transform(({ value }) => (value === undefined ? undefined : value === 'true' || value === true))
   isFeatured?: boolean;
 
   @ApiPropertyOptional({ example: true, default: true })
   @IsOptional()
   @IsBoolean()
-  @Transform(({ value }) => (value === undefined ? true : value === 'true'))
+  @Transform(({ value }) => (value === undefined ? true : value === 'true' || value === true))
   isVisible?: boolean = true;
 }
 

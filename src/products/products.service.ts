@@ -191,6 +191,19 @@ export class ProductsService {
             deleteMany: {},
             create: images.map(img => ({ ...img })),
           } : undefined,
+          options: options ? {
+            deleteMany: {},
+            create: options.map((opt) => ({
+              name: opt.name,
+              position: opt.position || 0,
+              values: {
+                create: opt.values.map((val, idx) => ({
+                  name: val,
+                  position: idx,
+                })),
+              },
+            })),
+          } : undefined,
         },
         include: { images: true, variants: true, options: { include: { values: true } } },
       });

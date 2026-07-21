@@ -211,7 +211,7 @@ describe('ProductsService', () => {
     
     prisma.$transaction.mockImplementation(async (cb: any) => {
       const tx = {
-        product: { update: jest.fn().mockResolvedValue({ id: 'product-1' }) }
+        product: { update: jest.fn().mockResolvedValue({ id: 'product-1' } as any) }
       };
       return cb(tx);
     });

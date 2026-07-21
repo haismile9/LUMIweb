@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { CollectionsRepository } from './repositories/collections.repository';
+import { CollectionsMapper } from './mappers/collections.mapper';
 import { CollectionQueryDto, CollectionProductsQueryDto, CollectionSortType } from './dto/collection-query.dto';
 import { CreateCollectionDto, UpdateCollectionDto } from './dto/create-collection.dto';
 import { StorageService } from '../storage/storage.service';
@@ -7,7 +8,8 @@ import { StorageService } from '../storage/storage.service';
 @Injectable()
 export class CollectionsService {
   constructor(
-    private prisma: PrismaService,
+    private collectionsRepository: CollectionsRepository,
+    private collectionsMapper: CollectionsMapper,
     private storageService: StorageService,
   ) {}
 
@@ -18,7 +20,7 @@ export class CollectionsService {
     const isAdmin = userRole === 'ADMIN' || userRole === 'STAFF';
     const { isFeatured, isVisible = true } = query;
 
-    const collections = await this.prisma.collection.findMany({
+    const collections = await this.collectionsRepository.findMany({
       where: {
         ...(isAdmin ? {} : { isVisible }),
         ...(isFeatured !== undefined && { isFeatured }),
@@ -31,11 +33,8 @@ export class CollectionsService {
 
     const data = await Promise.all(
       collections.map(async (collection) => {
-        const productCount = await this.prisma.collectionProduct.count({
-          where: { collectionId: collection.id },
-        });
-
-        return this.formatCollection(collection, productCount);
+        const productCount = await this.collectionsRepository.countProducts(collection.id);
+        return this.collectionsMapper.formatCollection(collection, productCount);
       }),
     );
 
@@ -46,7 +45,7 @@ export class CollectionsService {
    * Lấy chi tiết một bộ sưu tập theo handle
    */
   async getCollectionByHandle(handle: string) {
-    const collection = await this.prisma.collection.findUnique({
+    const collection = await this.collectionsRepository.findUnique({
       where: { handle },
     });
 
@@ -54,22 +53,22 @@ export class CollectionsService {
       throw new NotFoundException(`Collection with handle '${handle}' not found`);
     }
 
-    const productCount = await this.prisma.collectionProduct.count({
-      where: { collectionId: collection.id },
-    });
-
-    return this.formatCollection(collection, productCount);
+    const productCount = await this.collectionsRepository.countProducts(collection.id);
+    return this.collectionsMapper.formatCollection(collection, productCount);
   }
 
   async getCollectionById(id: string) {
-    const collection = await this.prisma.collection.findUnique({
+    const collection = await this.collectionsRepository.findUnique({
       where: { id },
       include: {
         products: {
           orderBy: { position: 'asc' },
           include: {
             product: {
-              select: { id: true, title: true, handle: true, status: true },
+              include: {
+                images: { take: 1, orderBy: { position: 'asc' } },
+                variants: { take: 1, orderBy: { position: 'asc' } },
+              },
             },
           },
         },
@@ -85,25 +84,12 @@ export class CollectionsService {
 
   async addProducts(id: string, productIds: string[]) {
     await this.getCollectionById(id);
-
-    const data = await this.prisma.$transaction(
-      productIds.map((productId, index) =>
-        this.prisma.collectionProduct.upsert({
-          where: { collectionId_productId: { collectionId: id, productId } },
-          create: { collectionId: id, productId, position: index },
-          update: {},
-        }),
-      ),
-    );
-
+    const data = await this.collectionsRepository.upsertCollectionProducts(id, productIds);
     return { data };
   }
 
   async removeProducts(id: string, productIds: string[]) {
-    await this.prisma.collectionProduct.deleteMany({
-      where: { collectionId: id, productId: { in: productIds } },
-    });
-
+    await this.collectionsRepository.deleteCollectionProducts(id, productIds);
     return { success: true };
   }
 
@@ -114,7 +100,7 @@ export class CollectionsService {
     const { page = 1, limit = 20, sort = CollectionSortType.COLLECTION_DEFAULT } = query;
     const skip = (page - 1) * limit;
 
-    const collection = await this.prisma.collection.findUnique({
+    const collection = await this.collectionsRepository.findUnique({
       where: { handle },
     });
 
@@ -122,7 +108,7 @@ export class CollectionsService {
       throw new NotFoundException(`Collection with handle '${handle}' not found`);
     }
 
-    const sortStrategy = this.getSortStrategy(sort);
+    const sortStrategy = this.collectionsMapper.getSortStrategy(sort);
 
     const where = {
       collectionId: collection.id,
@@ -148,26 +134,36 @@ export class CollectionsService {
 
     const isPriceSort = sort === CollectionSortType.PRICE_ASC || sort === CollectionSortType.PRICE_DESC;
 
-    const [collectionProducts, total] = await Promise.all([
-      this.prisma.collectionProduct.findMany({
-        where,
-        ...(isPriceSort ? {} : { skip, take: limit, orderBy: sortStrategy }),
+    let collectionProducts;
+    let total;
+
+    if (isPriceSort) {
+      const order = sort === CollectionSortType.PRICE_ASC ? 'ASC' : 'DESC';
+      const productIds = await this.collectionsRepository.getSortedProductIdsByPrice(collection.id, order, limit, skip);
+      
+      // Lấy toàn bộ collection products tương ứng với các product IDs đã sắp xếp
+      const unorderedProducts = await this.collectionsRepository.findManyCollectionProducts({
+        where: { collectionId: collection.id, productId: { in: productIds } },
         include,
-      }),
-      this.prisma.collectionProduct.count({ where }),
-    ]);
+      });
 
-    const sortedCollectionProducts = isPriceSort
-      ? collectionProducts
-          .sort((a, b) => {
-            const priceA = this.getMinVariantPrice(a.product);
-            const priceB = this.getMinVariantPrice(b.product);
-            return sort === CollectionSortType.PRICE_ASC ? priceA - priceB : priceB - priceA;
-          })
-          .slice(skip, skip + limit)
-      : collectionProducts;
+      // Maintain sorted order based on IDs returned by Raw Query
+      collectionProducts = productIds.map(id => unorderedProducts.find(p => p.productId === id)).filter(Boolean);
+      total = await this.collectionsRepository.countCollectionProducts({ where });
+    } else {
+      [collectionProducts, total] = await Promise.all([
+        this.collectionsRepository.findManyCollectionProducts({
+          where,
+          skip, 
+          take: limit, 
+          orderBy: sortStrategy,
+          include,
+        }),
+        this.collectionsRepository.countCollectionProducts({ where }),
+      ]);
+    }
 
-    const products = sortedCollectionProducts.map(cp => this.formatProduct(cp.product));
+    const products = collectionProducts.map(cp => this.collectionsMapper.formatProduct((cp as any).product));
 
     return {
       collection: {
@@ -187,76 +183,13 @@ export class CollectionsService {
     };
   }
 
-  // --- Helpers ---
-
-  private formatCollection(collection: any, productCount: number) {
-    return {
-      ...collection,
-      path: `/shop/${collection.handle}`,
-      seo: {
-        title: collection.seoTitle || collection.title,
-        description: collection.seoDescription || collection.description,
-      },
-      productCount,
-    };
-  }
-
-  private formatProduct(product: any) {
-    const featuredImage = product.images[0] || null;
-    const variantPrices = product.variants.map((v: any) => Number(v.price));
-    
-    const minPrice = variantPrices.length ? Math.min(...variantPrices) : 0;
-    const maxPrice = variantPrices.length ? Math.max(...variantPrices) : 0;
-
-    return {
-      ...product,
-      featuredImage: featuredImage ? {
-        url: featuredImage.url,
-        altText: featuredImage.altText,
-        width: featuredImage.width,
-        height: featuredImage.height,
-        thumbhash: featuredImage.thumbhash,
-      } : null,
-      priceRange: {
-        minVariantPrice: {
-          amount: minPrice.toString(),
-          currencyCode: product.currencyCode,
-        },
-        maxVariantPrice: {
-          amount: maxPrice.toString(),
-          currencyCode: product.currencyCode,
-        },
-      },
-      seo: {
-        title: product.seoTitle || product.title,
-        description: product.seoDescription || product.description,
-      },
-    };
-  }
-
-  private getSortStrategy(sort: CollectionSortType) {
-    const strategies: Record<CollectionSortType, any> = {
-      [CollectionSortType.COLLECTION_DEFAULT]: { position: 'asc' },
-      [CollectionSortType.PRICE_ASC]:          { position: 'asc' },
-      [CollectionSortType.PRICE_DESC]:         { position: 'asc' },
-      [CollectionSortType.TITLE_ASC]:          { product: { title: 'asc' } },
-      [CollectionSortType.CREATED]:            { addedAt: 'desc' },
-    };
-    return strategies[sort];
-  }
-
-  private getMinVariantPrice(product: any) {
-    const prices = product.variants.map((v: any) => Number(v.price));
-    return prices.length ? Math.min(...prices) : Number.POSITIVE_INFINITY;
-  }
-
   /**
    * Tạo bộ sưu tập mới
    */
   async create(dto: CreateCollectionDto) {
     const { image, ...data } = dto;
     try {
-      return await this.prisma.collection.create({
+      return await this.collectionsRepository.create({
         data: {
           ...data,
           imageUrl: image,
@@ -277,14 +210,14 @@ export class CollectionsService {
     const { image, ...data } = dto;
 
     if (image) {
-      const oldCollection = await this.prisma.collection.findUnique({ where: { id } });
+      const oldCollection = await this.collectionsRepository.findUnique({ where: { id } });
       if (oldCollection?.imageUrl && oldCollection.imageUrl !== image) {
         await this.storageService.deleteFile(oldCollection.imageUrl);
       }
     }
 
     try {
-      return await this.prisma.collection.update({
+      return await this.collectionsRepository.update({
         where: { id },
         data: {
           ...data,
@@ -303,12 +236,12 @@ export class CollectionsService {
    * Xóa bộ sưu tập
    */
   async remove(id: string) {
-    const collection = await this.prisma.collection.findUnique({ where: { id } });
+    const collection = await this.collectionsRepository.findUnique({ where: { id } });
     if (collection?.imageUrl) {
       await this.storageService.deleteFile(collection.imageUrl);
     }
 
-    return this.prisma.collection.delete({
+    return this.collectionsRepository.delete({
       where: { id },
     });
   }

@@ -9,7 +9,6 @@ import { Roles } from '../common/decorators/roles.decorator';
 
 
 @ApiTags('collections')
-@Public()
 @Controller('collections')
 @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
 export class CollectionsController {
@@ -20,6 +19,7 @@ export class CollectionsController {
    * Lấy tất cả bộ sưu tập với filter
    */
   @Get()
+  @Public()
   async getAllCollections(
     @Query() query: CollectionQueryDto,
     @GetCurrentUser('role') userRole?: string,
@@ -46,6 +46,7 @@ export class CollectionsController {
   }
 
   @Get(':handle/products')
+  @Public()
   async getCollectionProducts(
     @Param('handle') handle: string,
     @Query() query: CollectionProductsQueryDto,
@@ -58,6 +59,7 @@ export class CollectionsController {
    * Lấy chi tiết một bộ sưu tập
    */
   @Get(':handle')
+  @Public()
   async getCollectionByHandle(@Param('handle') handle: string) {
     return this.collectionsService.getCollectionByHandle(handle);
   }

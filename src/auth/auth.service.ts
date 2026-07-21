@@ -91,7 +91,7 @@ export class AuthService {
     }
 
     if (!user.password) {
-      throw new UnauthorizedException('Tài khoản này được đăng ký qua mạng xã hội. Vui lòng đăng nhập bằng Google.');
+      throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
     }
 
     const isPasswordValid = await bcrypt.compare(dto.password, user.password);
