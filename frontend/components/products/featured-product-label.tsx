@@ -35,7 +35,6 @@ export function FeaturedProductLabel({
           {product.tags.length > 0 ? (
             <p className="mb-3 text-sm italic font-medium">{product.tags.join('. ')}</p>
           ) : null}
-          <p className="text-sm font-medium line-clamp-3">{product.description}</p>
         </div>
         <div className="flex col-span-1 gap-3 items-center text-2xl font-semibold">
           {formatPrice(product.priceRange.minVariantPrice.amount, product.priceRange.minVariantPrice.currencyCode)}

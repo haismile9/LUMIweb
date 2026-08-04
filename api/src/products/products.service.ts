@@ -68,10 +68,25 @@ export class ProductsService {
       };
     }
 
-    const [products, total] = await Promise.all([
-      this.productRepository.findManyWithPagination(where, skip, limit, this.getSortStrategy(sort)),
-      this.productRepository.count(where),
-    ]);
+    let products: any[];
+    let total: number;
+
+    if (sort === ProductSortType.PRICE_ASC || sort === ProductSortType.PRICE_DESC) {
+      const sortDir = sort === ProductSortType.PRICE_ASC ? 'asc' : 'desc';
+      const [p, count] = await Promise.all([
+        this.productRepository.findManySortedByPrice(where, skip, limit, sortDir),
+        this.productRepository.count(where),
+      ]);
+      products = p;
+      total = count;
+    } else {
+      const [p, t] = await Promise.all([
+        this.productRepository.findManyWithPagination(where, skip, limit, this.getSortStrategy(sort)),
+        this.productRepository.count(where),
+      ]);
+      products = p;
+      total = t;
+    }
 
     const mappedProducts = this.productMapper.toProductListResponse(products);
 
@@ -171,9 +186,7 @@ export class ProductsService {
     }
 
     const updatedProduct = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.product.update({
-        where: { id },
-        data: {
+      const updated = await this.productRepository.updateProductWithTransaction(id, {
           title: rest.title,
           handle: rest.handle,
           description: rest.description,
@@ -204,9 +217,7 @@ export class ProductsService {
               },
             })),
           } : undefined,
-        },
-        include: { images: true, variants: true, options: { include: { values: true } } },
-      });
+        }, tx);
 
       if (variants && Array.isArray(variants)) {
         await this.variantRepository.assertVariantSkusAvailable(tx, variants);

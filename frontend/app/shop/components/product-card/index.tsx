@@ -71,8 +71,8 @@ export const ProductCard = ({ product }: { product: Product }) => {
             )}
 
             {renderInCardAddToCart ? (
-              <Suspense fallback={<AddToCartButton className="col-start-2" product={product} size="sm" />}>
-                <AddToCart className="col-start-2" size="sm" product={product} />
+              <Suspense fallback={<AddToCartButton className="col-start-2" product={product} size="sm" variant="default" />}>
+                <AddToCart className="col-start-2" size="sm" product={product} variant="default" />
               </Suspense>
             ) : (
               <Button className="col-start-2" size="sm" variant="default" asChild>

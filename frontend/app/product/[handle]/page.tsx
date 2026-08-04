@@ -12,7 +12,6 @@ import {
   BreadcrumbPage,
 } from '@/components/ui/breadcrumb';
 import Link from 'next/link';
-import { SidebarLinks } from '@/components/layout/sidebar/product-sidebar-links';
 import { AddToCart, AddToCartButton } from '@/components/cart/add-to-cart';
 import { storeCatalog } from '@/lib/api/constants';
 import Prose from '@/components/prose';
@@ -23,8 +22,8 @@ import { PageLayout } from '@/components/layout/page-layout';
 import { VariantSelectorSlots } from './components/variant-selector-slots';
 import { MobileGallerySlider } from './components/mobile-gallery-slider';
 import { DesktopGallery } from './components/desktop-gallery';
-import { ProductReviews } from '@/components/products/product-reviews-wrapper';
 import { WishlistButton } from '@/components/products/wishlist-button';
+import { ProductPrice } from './components/product-price';
 
 // Generate static params for all products at build time
 export async function generateStaticParams() {
@@ -91,7 +90,7 @@ export default async function ProductPage(props: { params: Promise<{ handle: str
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.title,
-    description: product.description,
+    description: product.seo?.description || product.description || '',
     image: product.featuredImage.url,
     offers: {
       '@type': 'AggregateOffer',
@@ -128,8 +127,9 @@ export default async function ProductPage(props: { params: Promise<{ handle: str
 
         <div className="flex sticky top-0 flex-col col-span-5 2xl:col-span-4 max-md:col-span-full md:h-screen min-h-max max-md:p-sides md:pl-sides md:pt-top-spacing max-md:static">
           <div className="col-span-full">
-            <Breadcrumb className="col-span-full mb-4 md:mb-8">
-              <BreadcrumbList>
+            <div className="flex justify-between items-center col-span-full">
+              <Breadcrumb>
+                <BreadcrumbList>
                 <BreadcrumbItem>
                   <BreadcrumbLink asChild>
                     <Link href="/shop" prefetch>
@@ -154,27 +154,40 @@ export default async function ProductPage(props: { params: Promise<{ handle: str
                   <BreadcrumbPage>{product.title}</BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
-            </Breadcrumb>
+              </Breadcrumb>
+              <WishlistButton 
+                productId={product.id} 
+                size="icon" 
+                variant="ghost"
+                className="shrink-0 -mr-2"
+              />
+            </div>
 
             <div className="flex flex-col col-span-full gap-4 md:mb-10 max-md:order-2">
               <div className="flex flex-col grid-cols-2 px-3 py-2 rounded-md bg-popover md:grid md:gap-x-4 md:gap-y-10 place-items-baseline">
-                <h1 className="text-lg font-semibold lg:text-xl 2xl:text-2xl text-balance max-md:mb-4">
-                  {product.title}
-                </h1>
+                <div className="flex justify-between items-start w-full gap-4">
+                  <h1 className="text-lg font-semibold lg:text-xl 2xl:text-2xl text-balance max-md:mb-4">
+                    {product.title}
+                  </h1>
+                </div>
                 {product.description && (
-                  <p className="text-sm font-medium text-muted-foreground leading-relaxed">{product.description}</p>
+                  <p className="text-sm font-medium text-foreground leading-relaxed">{product.description}</p>
                 )}
-                <p className="flex gap-3 items-center text-lg font-semibold lg:text-xl 2xl:text-2xl max-md:mt-8">
-                  {formatPrice(
-                    product.priceRange.minVariantPrice.amount,
-                    product.priceRange.minVariantPrice.currencyCode
-                  )}
-                  {product.compareAtPrice && (
-                    <span className="line-through opacity-30">
-                      {formatPrice(product.compareAtPrice.amount, product.compareAtPrice.currencyCode)}
-                    </span>
-                  )}
-                </p>
+                <Suspense fallback={
+                  <p className="flex gap-3 items-center text-lg font-semibold lg:text-xl 2xl:text-2xl max-md:mt-8">
+                    {formatPrice(
+                      product.priceRange.minVariantPrice.amount,
+                      product.priceRange.minVariantPrice.currencyCode
+                    )}
+                    {product.compareAtPrice && (
+                      <span className="line-through opacity-30">
+                        {formatPrice(product.compareAtPrice.amount, product.compareAtPrice.currencyCode)}
+                      </span>
+                    )}
+                  </p>
+                }>
+                  <ProductPrice product={product} />
+                </Suspense>
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <Suspense fallback={<VariantSelectorSlots product={product} fallback />}>
@@ -190,6 +203,7 @@ export default async function ProductPage(props: { params: Promise<{ handle: str
                         className="flex-1"
                         product={product}
                         size="lg"
+                        variant="default"
                       />
                     }
                   >
@@ -197,13 +211,9 @@ export default async function ProductPage(props: { params: Promise<{ handle: str
                       product={product}
                       size="lg"
                       className="flex-1"
+                      variant="default"
                     />
                   </Suspense>
-                  <WishlistButton 
-                    productId={product.id} 
-                    size="lg" 
-                    variant="outline"
-                  />
                 </div>
               </div>
             </div>
@@ -213,13 +223,6 @@ export default async function ProductPage(props: { params: Promise<{ handle: str
             className="col-span-full mb-auto opacity-70 max-md:order-3 max-md:my-6"
             html={product.descriptionHtml}
           />
-
-          {/* Product Reviews */}
-          <div className="col-span-full max-md:order-4 my-8">
-            <ProductReviews productId={product.id} />
-          </div>
-
-          <SidebarLinks className="flex-col-reverse max-md:hidden py-sides w-full max-w-[408px] pr-sides max-md:pr-0 max-md:py-0" />
         </div>
 
         {/* Desktop Gallery */}

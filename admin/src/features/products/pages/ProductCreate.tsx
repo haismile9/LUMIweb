@@ -9,6 +9,8 @@ import { storageAPI } from '@/features/storage/services/storageApi';
 import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { AutoVariantsManager } from '../components/AutoVariantsManager';
+import ReactQuill from 'react-quill';
+import 'react-quill/dist/quill.snow.css';
 
 const { TextArea } = Input;
 
@@ -253,7 +255,7 @@ export default function ProductCreateAnt() {
                 name="descriptionHtml"
                 extra="Sẽ hiển thị chi tiết ở phần dưới của trang."
               >
-                <TextArea rows={8} placeholder="Nhập mô tả chi tiết, đặc điểm nổi bật..." />
+                <ReactQuill theme="snow" placeholder="Nhập mô tả chi tiết, đặc điểm nổi bật..." />
               </Form.Item>
             </Card>
 

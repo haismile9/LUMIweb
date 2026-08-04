@@ -79,6 +79,43 @@ export class ProductRepository {
     });
   }
 
+  async findManySortedByPrice(
+    where: Prisma.ProductWhereInput,
+    skip: number,
+    take: number,
+    sortDir: 'asc' | 'desc',
+  ) {
+    // 1. Fetch only IDs and Prices to minimize memory usage
+    const allProducts = await this.prisma.product.findMany({
+      where,
+      select: {
+        id: true,
+        variants: { select: { price: true } },
+      },
+    });
+
+    // 2. Sort in memory (tiny payload)
+    allProducts.sort((a, b) => {
+      const priceA = a.variants?.length ? Math.min(...a.variants.map((v) => Number(v.price))) : 0;
+      const priceB = b.variants?.length ? Math.min(...b.variants.map((v) => Number(v.price))) : 0;
+      return sortDir === 'asc' ? priceA - priceB : priceB - priceA;
+    });
+
+    // 3. Paginate IDs
+    const pagedIds = allProducts.slice(skip, skip + take).map((p) => p.id);
+
+    if (pagedIds.length === 0) return [];
+
+    // 4. Fetch full data for the paginated IDs
+    const products = await this.prisma.product.findMany({
+      where: { id: { in: pagedIds } },
+      include: PRODUCT_LIST_INCLUDE,
+    });
+
+    // 5. Restore sorted order
+    return products.sort((a, b) => pagedIds.indexOf(a.id) - pagedIds.indexOf(b.id));
+  }
+
   async count(where: Prisma.ProductWhereInput) {
     return this.prisma.product.count({ where });
   }
@@ -139,6 +176,15 @@ export class ProductRepository {
   
   async deleteProduct(id: string) {
     return this.prisma.product.delete({ where: { id } });
+  }
+
+  async updateProductWithTransaction(id: string, data: Prisma.ProductUpdateInput, tx?: Prisma.TransactionClient) {
+    const client = tx || this.prisma;
+    return client.product.update({
+      where: { id },
+      data,
+      include: { images: true, variants: true, options: { include: { values: true } } },
+    });
   }
 
   async archiveProduct(id: string) {

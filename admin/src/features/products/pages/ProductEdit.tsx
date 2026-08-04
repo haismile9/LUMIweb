@@ -28,6 +28,8 @@ import { categoriesAPI } from '@/features/categories/services/categoriesApi';
 import { getImageUrl } from '@/lib/axios';
 import { storageAPI } from '@/features/storage/services/storageApi';
 import { AutoVariantsManager } from '../components/AutoVariantsManager';
+import ReactQuill from 'react-quill';
+import 'react-quill/dist/quill.snow.css';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -126,6 +128,19 @@ export default function ProductEditAnt() {
 
   const handleUploadChange: UploadProps['onChange'] = ({ fileList: newFileList }) => {
     setFileList(newFileList);
+  };
+
+  const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const title = e.target.value;
+    const handle = title
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    form.setFieldsValue({ handle });
   };
 
 
@@ -264,7 +279,7 @@ export default function ProductEditAnt() {
                   name="title"
                   rules={[{ required: true, message: 'Vui lòng nhập tên sản phẩm' }]}
                 >
-                  <Input placeholder="iPhone 15 Pro Max" />
+                  <Input placeholder="iPhone 15 Pro Max" onChange={handleTitleChange} />
                 </Form.Item>
 
                 <Form.Item
@@ -281,7 +296,7 @@ export default function ProductEditAnt() {
                 </Form.Item>
 
                 <Form.Item label="Mô tả chi tiết" name="descriptionHtml" extra="Sẽ hiển thị chi tiết ở phần dưới của trang.">
-                  <TextArea rows={8} placeholder="Mô tả chi tiết sản phẩm..." />
+                  <ReactQuill theme="snow" placeholder="Mô tả chi tiết sản phẩm..." />
                 </Form.Item>
               </Card>
 
