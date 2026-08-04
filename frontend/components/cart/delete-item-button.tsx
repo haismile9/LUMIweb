@@ -17,10 +17,10 @@ export function DeleteItemButton({ item }: { item: CartItem }) {
     try {
       const result = await removeCartItem({ cartId, itemId: item.id });
       if (result?.data) {
-        toast.success('Item removed from cart');
+        toast.success('Sản phẩm đã bị xóa khỏi giỏ hàng');
       }
     } catch (error: any) {
-      toast.error(error?.message || 'Failed to remove item');
+      toast.error(error?.message || 'Đã xảy ra lỗi khi xóa sản phẩm khỏi giỏ hàng');
     }
   };
 

@@ -238,6 +238,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
         customerNote: formData.notes,
         ...(appliedCoupon && { couponCode: appliedCoupon.code }),
         email: formData.email || user?.email || undefined,
+        sessionId: useCartStore.getState().sessionId || undefined,
       };
 
       if (selectedAddressId && !useNewAddress) {
@@ -257,8 +258,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
       const response = await backendAPI.createOrder(orderData);
       const order = response.order;
 
-      // Clear Zustand cart state
-      clearCart();
+      // Do NOT clear cart yet. Cart is cleared in order-success page to preserve items if payment fails or is cancelled.
 
       // Store email in sessionStorage for order verification
       sessionStorage.setItem('orderEmail', formData.email || user?.email || '');
@@ -316,28 +316,15 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
             orderId: order.id,
           });
 
-          if (paymentResponse.success && paymentResponse.checkoutURL && paymentResponse.fields) {
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = paymentResponse.checkoutURL;
-
-            Object.entries(paymentResponse.fields).forEach(([name, value]) => {
-              const input = document.createElement('input');
-              input.type = 'hidden';
-              input.name = name;
-              input.value = String(value ?? '');
-              form.appendChild(input);
-            });
-
-            document.body.appendChild(form);
-            form.submit();
+          if (paymentResponse.success) {
+            router.replace(paymentResponse.checkoutURL || `/order-success/${order.orderNumber}`);
             return;
           }
 
-          throw new Error('Không thể tạo phiên thanh toán SePay');
+          throw new Error('Không thể ghi nhận phương thức thanh toán SePay');
         } catch (paymentErr: any) {
           console.error('SePay payment error:', paymentErr);
-          toast.error('Lỗi tạo thanh toán SePay. Đơn hàng đã được tạo, vui lòng thanh toán sau.');
+          toast.error('Lỗi khi ghi nhận phương thức thanh toán. Vui lòng thử lại sau.');
           router.replace(`/order-success/${order.orderNumber}`);
           return;
         }

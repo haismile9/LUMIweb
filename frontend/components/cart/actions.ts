@@ -212,3 +212,26 @@ export async function updateItem({ lineId, quantity }: {
   }
 }
 
+// Restore multiple items to cart
+export async function restoreItems(items: Array<{ productId: string; variantId: string; quantity: number }>): Promise<Cart | null> {
+  if (!items || items.length === 0) return null;
+  
+  try {
+    const cartId = await getOrCreateCartId();
+    
+    let response;
+    for (const item of items) {
+      response = await backendAPI.addToCart(cartId, {
+        productId: item.productId,
+        variantId: item.variantId,
+        quantity: item.quantity,
+      });
+    }
+    
+    revalidateTag(TAGS.cart);
+    return response ? transformCart(response.data) : null;
+  } catch (error) {
+    console.error('Error restoring items to cart:', error);
+    return null;
+  }
+}

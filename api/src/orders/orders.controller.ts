@@ -33,7 +33,9 @@ export class OrdersController {
     @GetCurrentUser('email') email?: string,
     @Req() req?: Request,
   ) {
-    return this.ordersService.create(createOrderDto, userId, email, req?.cookies?.['session_cart_id']);
+    const sessionId = createOrderDto.sessionId || req?.cookies?.['session_cart_id'];
+    console.log('OrdersController.create DEBUG:', { dtoSessionId: createOrderDto.sessionId, cookieSessionId: req?.cookies?.['session_cart_id'], userId });
+    return this.ordersService.create(createOrderDto, userId, email, sessionId);
   }
 
   /**

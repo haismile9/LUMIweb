@@ -56,6 +56,8 @@ export default function OrderSuccessPage({
     loadOrder();
   }, [params]);
 
+
+
   const handlePrint = () => {
     window.print();
   };
@@ -87,13 +89,17 @@ export default function OrderSuccessPage({
       {/* Success Header */}
       <div className="text-center mb-12 no-print">
         <div className="flex justify-center mb-4">
-          <CheckCircle className="h-16 w-16 text-green-500" />
+          <CheckCircle className={`h-16 w-16 ${order.paymentStatus === 'PAID' || order.paymentMethod === 'cod' ? 'text-green-500' : 'text-blue-500'}`} />
         </div>
         <h1 className="text-3xl font-bold tracking-tight mb-2">
-          Đặt hàng thành công!
+          {order.paymentStatus === 'PAID' || order.paymentMethod === 'cod' 
+            ? 'Đặt hàng thành công!' 
+            : 'Đơn hàng đang chờ thanh toán'}
         </h1>
         <p className="text-lg text-gray-600">
-          Cảm ơn bạn đã đặt hàng. Chúng tôi đã nhận được đơn hàng của bạn.
+          {order.paymentStatus === 'PAID' || order.paymentMethod === 'cod'
+            ? 'Cảm ơn bạn đã đặt hàng. Chúng tôi đã nhận được đơn hàng của bạn.'
+            : 'Đơn hàng của bạn đã được ghi nhận. Vui lòng hoàn tất thanh toán để chúng tôi xử lý đơn hàng.'}
         </p>
       </div>
 
@@ -148,6 +154,7 @@ export default function OrderSuccessPage({
               <p className="font-semibold">
                 {order.paymentMethod === 'cod' && 'Thanh toán khi nhận hàng (COD)'}
                 {order.paymentMethod === 'momo' && 'Ví điện tử MoMo'}
+                {order.paymentMethod === 'sepay' && 'Chuyển khoản ngân hàng (VietQR)'}
               </p>
             </div>
           </div>
@@ -253,31 +260,14 @@ export default function OrderSuccessPage({
       </div>
 
       {/* Payment Instructions */}
-      {order.paymentMethod === 'sepay' && order.paymentStatus === 'CREATED' && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 mb-8 text-center">
-          <h3 className="text-xl font-bold text-blue-900 mb-3">Thanh toán đơn hàng bằng mã QR</h3>
-          <p className="text-blue-800 mb-6">Mở ứng dụng ngân hàng hoặc ví điện tử (MoMo, ZaloPay...) để quét mã VietQR bên dưới:</p>
-          
-          <div className="flex justify-center mb-6">
-            <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-              <img 
-                src={`https://qr.sepay.vn/img?acc=28833577&bank=ACB&amount=${order.total}&des=${order.orderNumber}`} 
-                alt="VietQR Payment" 
-                className="w-64 h-64 object-contain"
-              />
-            </div>
+
+      {order.paymentMethod === 'sepay' && order.paymentStatus === 'PAID' && (
+        <div className="bg-green-50 border border-green-200 rounded-lg p-6 mb-8 text-center">
+          <div className="flex justify-center mb-4">
+            <CheckCircle className="h-12 w-12 text-green-500" />
           </div>
-          
-          <div className="text-sm text-blue-800 space-y-2 bg-white p-4 rounded-md inline-block text-left">
-            <p><strong>Ngân hàng:</strong> ACB - Ngân hàng Á Châu</p>
-            <p><strong>Số tài khoản:</strong> 28833577</p>
-            <p><strong>Số tiền:</strong> {formatVnd(order.total)}</p>
-            <p><strong>Nội dung:</strong> {order.orderNumber}</p>
-          </div>
-          
-          <p className="text-xs text-blue-700 mt-6">
-            * Hệ thống sẽ tự động ghi nhận thanh toán của bạn sau 1-3 phút. Xin đừng tải lại trang.
-          </p>
+          <h3 className="text-xl font-bold text-green-900 mb-2">Thanh toán hoàn tất!</h3>
+          <p className="text-green-800">Hệ thống đã tự động ghi nhận khoản thanh toán của bạn.</p>
         </div>
       )}
 

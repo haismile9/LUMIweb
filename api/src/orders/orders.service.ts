@@ -20,8 +20,8 @@ export class OrdersService {
    * Create a new order from an existing cart.
    */
   async create(dto: CreateOrderDto, userId?: string, email?: string, sessionId?: string) {
-    const effectiveSessionId = userId ? undefined : sessionId;
-    const cart = await this.resolveCart(dto.cartId, userId, effectiveSessionId);
+    // Pass both userId and sessionId to resolveCart so it can access either user's cart or session's cart
+    const cart = await this.resolveCart(dto.cartId, userId, sessionId);
 
     this.validateCartState(cart);
 

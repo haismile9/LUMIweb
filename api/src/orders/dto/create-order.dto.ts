@@ -59,4 +59,8 @@ export class CreateOrderDto {
   @IsEmail()
   @IsOptional()
   email?: string;
+
+  @IsString()
+  @IsOptional()
+  sessionId?: string;
 }

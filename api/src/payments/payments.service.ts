@@ -1,11 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaService } from '../prisma/prisma.service';
+import { PaymentsRepository } from './repositories/payments.repository';
+import { CreatePaymentDto } from './dto/create-payment.dto';
+import { SePayWebhookDto } from './dto/sepay-webhook.dto';
 
 @Injectable()
 export class PaymentsService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly paymentsRepository: PaymentsRepository,
     private readonly configService: ConfigService,
   ) {}
 
@@ -30,14 +32,11 @@ export class PaymentsService {
     };
   }
 
-  async create(dto: any) {
-    const orderId = dto.orderId;
-    const method = String(dto.method || '').toUpperCase();
-    if (!orderId || !method) {
-      throw new BadRequestException('Order ID and payment method are required');
-    }
+  async create(dto: CreatePaymentDto) {
+    const { orderId, method } = dto;
+    const methodUpper = method.toUpperCase();
 
-    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
+    const order = await this.paymentsRepository.findOrderById(orderId);
     if (!order) throw new NotFoundException('Order not found');
 
     if (order.paymentStatus === 'PAID') {
@@ -45,27 +44,65 @@ export class PaymentsService {
     }
 
     const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
-    
-    // Luôn redirect thẳng về trang chi tiết đơn hàng để hiển thị QR code
-    const orderSuccessUrl = `${frontendUrl}/order-success/${encodeURIComponent(order.orderNumber)}`;
+    const paymentUrl = `${frontendUrl}/payment/${encodeURIComponent(order.orderNumber)}`;
 
-    await this.prisma.order.update({
-      where: { id: order.id },
-      data: {
-        paymentMethod: method.toLowerCase(),
-        paymentData: {
-          provider: method,
-          status: 'CREATED',
-          createdAt: new Date().toISOString(),
-        },
-      },
-    });
+    await this.paymentsRepository.updateOrderPaymentMethod(orderId, methodUpper);
 
-    if (method === 'SEPAY' || method === 'COD') {
-      // Trả về chung 1 URL vì Frontend sẽ handle chung
-      return { success: true, checkoutURL: orderSuccessUrl };
+    if (methodUpper === 'SEPAY' || methodUpper === 'COD') {
+      return { success: true, checkoutURL: paymentUrl };
     }
 
-    throw new BadRequestException(`Unsupported payment method: ${method}`);
+    throw new BadRequestException(`Unsupported payment method: ${methodUpper}`);
+  }
+
+  async handleSePayWebhook(dto: SePayWebhookDto) {
+    // 0. Only process incoming transfers (transferType === 'in')
+    if (dto.transferType !== 'in') {
+      return { success: true, message: 'Ignored non-incoming transfer' };
+    }
+
+    // 1. Extract Order Number from transfer content
+    // Expecting order number format like LUMI-2026-B97AF272
+    const orderNumberMatch = dto.content.match(/LUMI-\d{4}-[A-Z0-9]+/i);
+    if (!orderNumberMatch) {
+      console.warn(`[SePay Webhook] No order number found in content: ${dto.content}`);
+      return { success: true, message: 'No matching order format found in content' };
+    }
+
+    const orderNumber = orderNumberMatch[0].toUpperCase();
+
+    // 2. Find Order
+    const order = await this.paymentsRepository.findOrderByNumber(orderNumber);
+    if (!order) {
+      console.warn(`[SePay Webhook] Order not found: ${orderNumber}`);
+      return { success: true, message: 'Order not found' };
+    }
+
+    // 3. Idempotency Check using SePay's unique `id`
+    // Convert SePay ID to string to match Prisma's transactionId field type
+    const sepayTransactionId = String(dto.id);
+    if (order.transactionId === sepayTransactionId) {
+      return { success: true, message: 'Transaction already processed' };
+    }
+    
+    // Also, if the order is already PAID by some other means, we might want to just log it
+    if (order.paymentStatus === 'PAID') {
+      console.warn(`[SePay Webhook] Order ${orderNumber} is already PAID but received a new transfer ${sepayTransactionId}`);
+      return { success: true, message: 'Order already paid by another transaction' };
+    }
+
+    // 4. Amount Matching
+    // Convert order.total to a number for comparison
+    const orderTotal = Number(order.total);
+    if (dto.transferAmount >= orderTotal) {
+      // Fully paid
+      await this.paymentsRepository.updateOrderPaymentStatus(order.id, 'PAID', sepayTransactionId);
+      return { success: true, message: 'Order marked as PAID' };
+    } else {
+      // Partially paid - flag this
+      await this.paymentsRepository.updateOrderPaymentStatus(order.id, 'PARTIALLY_PAID', sepayTransactionId);
+      console.warn(`[SePay Webhook] Partial payment for ${orderNumber}. Expected: ${orderTotal}, Received: ${dto.transferAmount}`);
+      return { success: true, message: 'Order marked as PARTIALLY_PAID' };
+    }
   }
 }

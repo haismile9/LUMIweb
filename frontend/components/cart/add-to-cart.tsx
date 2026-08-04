@@ -74,6 +74,7 @@ export function AddToCartButton({
 
   const getButtonText = () => {
     if (!product.availableForSale) return 'Hết hàng';
+    if (!resolvedVariant && product.options?.length) return 'Chọn màu';
     return 'Thêm vào giỏ';
   };
 
