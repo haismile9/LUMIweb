@@ -37,14 +37,14 @@ export function Header({ collections }: HeaderProps) {
   // Logout moved to Account page; header no longer shows logout button.
 
   return (
-    <header className="grid fixed top-0 left-0 z-50 grid-cols-3 items-start w-full p-sides md:grid-cols-12 md:gap-sides">
-      <div className="block flex-none md:hidden">
+    <header className="grid fixed top-0 left-0 z-50 grid-cols-3 items-start w-full p-sides md:grid-cols-12 md:gap-sides pointer-events-none">
+      <div className="block flex-none md:hidden pointer-events-auto">
         <MobileMenu collections={collections} />
       </div>
-      <Link href="/" className="md:col-span-3 xl:col-span-2" prefetch>
+      <Link href="/" className="md:col-span-3 xl:col-span-2 pointer-events-auto" prefetch>
         <LogoSvg className="w-auto h-6 max-md:place-self-center md:w-full md:h-auto max-w-96" />
       </Link>
-      <nav className="flex gap-2 justify-end items-center md:col-span-9 xl:col-span-10">
+      <nav className="flex gap-2 justify-end items-center md:col-span-9 xl:col-span-10 pointer-events-auto">
         <ul className="items-center gap-5 py-0.5 px-3 bg-background/10 rounded-sm backdrop-blur-md hidden md:flex">
           {navItems.map((item) => (
             <li key={item.href}>
@@ -95,4 +95,3 @@ export function Header({ collections }: HeaderProps) {
     </header>
   );
 }
-

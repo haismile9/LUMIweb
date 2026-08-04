@@ -190,6 +190,7 @@ export type ProductVariant = {
   availableForSale: boolean;
   selectedOptions: SelectedOptions;
   price: Money;
+  compareAtPrice?: Money;
   inventoryQuantity?: number;
   inventoryPolicy?: 'DENY' | 'CONTINUE';
 };

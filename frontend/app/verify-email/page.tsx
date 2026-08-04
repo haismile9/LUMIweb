@@ -89,12 +89,9 @@ function VerifyEmailContent() {
               <CardDescription>{message}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Alert>
-                <Mail className="h-4 w-4" />
-                <AlertDescription>
-                  Email của bạn đã được xác thực. Đang chuyển đến trang đăng nhập...
-                </AlertDescription>
-              </Alert>
+              <p className="text-center text-sm text-muted-foreground">
+                Đang chuyển đến trang đăng nhập...
+              </p>
               <Button asChild className="w-full">
                 <Link href="/login">Đăng nhập ngay</Link>
               </Button>

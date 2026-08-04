@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { addressesApi } from '@/lib/api-client';
+import { useAuthStore } from '@/store/auth-store';
 
 interface Address {
   id: string;
@@ -36,6 +37,7 @@ export default function AddressesPage() {
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
+  const user = useAuthStore((state) => state.user);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -97,11 +99,18 @@ export default function AddressesPage() {
     e.preventDefault();
     setLoading(true);
 
+    const payload = {
+      ...formData,
+      name: user?.name || 'Khách hàng',
+      phone: user?.phone || '',
+      province: formData.city, // Merge province with city
+    };
+
     try {
       if (editingAddress) {
-        await addressesApi.update(editingAddress.id, formData);
+        await addressesApi.update(editingAddress.id, payload);
       } else {
-        await addressesApi.create(formData);
+        await addressesApi.create(payload);
       }
       await fetchAddresses();
       setDialogOpen(false);
@@ -237,27 +246,6 @@ export default function AddressesPage() {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="name">Họ và tên</Label>
-                <Input 
-                  id="name" 
-                  placeholder="Nguyễn Văn A" 
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="phone">Số điện thoại</Label>
-                <Input 
-                  id="phone" 
-                  type="tel" 
-                  placeholder="0123456789" 
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
                 <Label htmlFor="address1">Địa chỉ</Label>
                 <Input 
                   id="address1" 
@@ -276,27 +264,15 @@ export default function AddressesPage() {
                   onChange={(e) => setFormData({ ...formData, address2: e.target.value })}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="city">Thành phố</Label>
-                  <Input 
-                    id="city" 
-                    placeholder="Hà Nội" 
-                    value={formData.city}
-                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="province">Tỉnh/Thành</Label>
-                  <Input 
-                    id="province" 
-                    placeholder="Hà Nội" 
-                    value={formData.province}
-                    onChange={(e) => setFormData({ ...formData, province: e.target.value })}
-                    required
-                  />
-                </div>
+              <div className="space-y-2">
+                <Label htmlFor="city">Tỉnh/Thành phố</Label>
+                <Input 
+                  id="city" 
+                  placeholder="Hà Nội" 
+                  value={formData.city}
+                  onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                  required
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="zip">Mã bưu điện (tùy chọn)</Label>

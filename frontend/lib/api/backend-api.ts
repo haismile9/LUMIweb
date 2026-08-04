@@ -276,6 +276,7 @@ export const backendAPI = {
     couponCode?: string;
     shippingMethodCode?: string;
     email?: string;
+    sessionId?: string;
   }) {
     return backendFetch<{ message: string; order: any }>(`/orders`, {
       method: 'POST',
@@ -285,6 +286,13 @@ export const backendAPI = {
 
   async getOrderByNumber(orderNumber: string, email: string) {
     return backendFetch<{ data: any }>(`/orders/number/${orderNumber}?email=${encodeURIComponent(email)}`);
+  },
+
+  async cancelOrder(id: string, reason: string = 'Khách hàng hủy trên trang thanh toán') {
+    return backendFetch<{ message: string; data?: any }>(`/orders/${id}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
   },
 
   // Shipping Methods API

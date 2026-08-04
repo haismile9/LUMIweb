@@ -70,7 +70,9 @@ export default function AccountPage() {
     setActionLoading(true);
 
     try {
-      const payload = type === 'name' ? { name } : { phone };
+      const payload = type === 'name' 
+        ? { name, phone: user?.phone || '' } 
+        : { name: user?.name || '', phone };
       await updateProfile(payload);
       setSuccess('Cập nhật thông tin thành công');
       setIsNameOpen(false);

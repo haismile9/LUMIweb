@@ -43,11 +43,6 @@ const accountLinks = [
     href: '/account/wishlist',
     icon: wishlistActiveIcon,
   },
-  {
-    title: 'Đánh giá sản phẩm',
-    href: '/account/reviews',
-    icon: Star,
-  },
 ];
 
 export default function AccountLayout({

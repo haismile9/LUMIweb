@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException, ConflictException, BadRequestExcepti
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { MailTemplateService } from '../mail/mail-template.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import bcrypt from 'bcrypt';
@@ -26,6 +27,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwtService: JwtService,
     private mailService: MailService,
+    private mailTemplateService: MailTemplateService,
     private configService: ConfigService,
     private cartService: CartService,
     @InjectRedis() private readonly redis: Redis,
@@ -63,8 +65,10 @@ export class AuthService {
       24 * 60 * 60, // 24 hours
     );
 
-    // 5. Send Verification Email
-    await this.sendVerificationEmail(user.email, token);
+    // 5. Send Verification Email (Async to prevent blocking)
+    this.sendVerificationEmail(user.email, token).catch(err => {
+      console.error('Failed to send verification email:', err);
+    });
 
     return {
       success: true,
@@ -181,7 +185,9 @@ export class AuthService {
       24 * 60 * 60,
     );
 
-    await this.sendVerificationEmail(user.email, token);
+    this.sendVerificationEmail(user.email, token).catch(err => {
+      console.error('Failed to resend verification email:', err);
+    });
 
     return {
       success: true,
@@ -207,7 +213,9 @@ export class AuthService {
       1 * 60 * 60, // 1 hour for reset password
     );
 
-    await this.sendResetPasswordEmail(user.email, token);
+    this.sendResetPasswordEmail(user.email, token).catch(err => {
+      console.error('Failed to send reset password email:', err);
+    });
 
     return {
       success: true,
@@ -484,19 +492,33 @@ export class AuthService {
 
   private async sendVerificationEmail(email: string, token: string) {
     const verificationUrl = `${process.env.FRONTEND_URL}/verify-email?token=${token}`;
+    const htmlContent = this.mailTemplateService.buildHtmlTemplate(
+      'Xác thực tài khoản của bạn',
+      'Chào mừng bạn đến với LUMI Eyewear. Để hoàn tất việc đăng ký tài khoản, vui lòng nhấn vào nút bên dưới để xác thực địa chỉ email của bạn. Đường dẫn này sẽ hết hạn trong 24 giờ.',
+      'Xác thực Email',
+      verificationUrl
+    );
+
     await this.mailService.sendEmail(
       email,
       'Xác thực tài khoản LUMI',
-      `Vui lòng click vào link sau để xác thực: <a href="${verificationUrl}">${verificationUrl}</a>`,
+      htmlContent
     );
   }
 
   private async sendResetPasswordEmail(email: string, token: string) {
     const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${token}`;
+    const htmlContent = this.mailTemplateService.buildHtmlTemplate(
+      'Yêu cầu đặt lại mật khẩu',
+      'Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vui lòng nhấn vào nút bên dưới để tạo mật khẩu mới. Đường dẫn này sẽ hết hạn trong 1 giờ.',
+      'Đặt lại mật khẩu',
+      resetUrl
+    );
+
     await this.mailService.sendEmail(
       email,
       'Đặt lại mật khẩu LUMI',
-      `Vui lòng click vào link sau để đặt lại mật khẩu: <a href="${resetUrl}">${resetUrl}</a>`,
+      htmlContent
     );
   }
 }

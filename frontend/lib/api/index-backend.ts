@@ -56,7 +56,7 @@ function transformBackendProduct(backendProduct: any): Product {
     thumbhash: img.blurhash || img.thumbhash,
   }));
 
-  let options: ProductOption[] = (backendProduct.options || []).map((opt: any) => ({
+  const options: ProductOption[] = (backendProduct.options || []).map((opt: any) => ({
     id: opt.id,
     name: opt.name,
     values: (opt.values || []).map((val: any) => ({
@@ -65,7 +65,7 @@ function transformBackendProduct(backendProduct: any): Product {
     })),
   }));
 
-  let variants: ProductVariant[] = (backendProduct.variants || []).map((variant: any) => ({
+  const variants: ProductVariant[] = (backendProduct.variants || []).map((variant: any) => ({
     id: variant.id,
     title: variant.title,
     availableForSale: variant.availableForSale,
@@ -75,6 +75,10 @@ function transformBackendProduct(backendProduct: any): Product {
       amount: String(variant.price?.amount || variant.price || '0'),
       currencyCode: variant.price?.currencyCode || backendProduct.currencyCode || 'VND',
     },
+    compareAtPrice: variant.compareAtPrice ? {
+      amount: String(variant.compareAtPrice?.amount || variant.compareAtPrice),
+      currencyCode: variant.compareAtPrice?.currencyCode || backendProduct.currencyCode || 'VND',
+    } : undefined,
     selectedOptions: variant.selectedOptions || [],
   }));
 
@@ -108,7 +112,16 @@ function transformBackendProduct(backendProduct: any): Product {
         currencyCode: backendProduct.currencyCode || 'VND',
       },
     },
-    compareAtPrice: backendProduct.compareAtPrice,
+    compareAtPrice: backendProduct.compareAtPrice ? (
+      typeof backendProduct.compareAtPrice === 'object' 
+        ? backendProduct.compareAtPrice 
+        : { amount: String(backendProduct.compareAtPrice), currencyCode: backendProduct.currencyCode || 'VND' }
+    ) : (
+      backendProduct.variants?.[0]?.compareAtPrice ? {
+        amount: String(backendProduct.variants[0].compareAtPrice?.amount || backendProduct.variants[0].compareAtPrice),
+        currencyCode: backendProduct.variants[0].compareAtPrice?.currencyCode || backendProduct.currencyCode || 'VND'
+      } : undefined
+    ),
     seo,
     options,
     tags: backendProduct.tags || [],

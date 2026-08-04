@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useAuthStore } from '@/store/auth-store';
+import { authApi } from '@/lib/api-client';
+import { Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,11 +21,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resendingEmail, setResendingEmail] = useState(false);
+  const [resendSuccess, setResendSuccess] = useState('');
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setResendSuccess('');
     setLoading(true);
 
     try {
@@ -42,8 +47,25 @@ export default function LoginPage() {
     }
   };
 
+  const handleResendEmail = async () => {
+    if (!email) return;
+    setResendingEmail(true);
+    setError('');
+    setResendSuccess('');
+    
+    try {
+      await authApi.resendVerification(email);
+      setResendSuccess('Đã gửi lại email xác thực. Vui lòng kiểm tra hộp thư của bạn.');
+    } catch (err: any) {
+      setError(err.message || 'Không thể gửi lại email xác thực');
+    } finally {
+      setResendingEmail(false);
+    }
+  };
+
   const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
     setError('');
+    setResendSuccess('');
 
     if (!credentialResponse.credential) {
       setError('Không lấy được Google credential');
@@ -75,9 +97,33 @@ export default function LoginPage() {
 
             <form onSubmit={handleSubmit}>
               <CardContent className="space-y-4 px-0">
+                {resendSuccess && (
+                  <Alert className="bg-green-50 border-green-200">
+                    <AlertDescription className="text-green-800">{resendSuccess}</AlertDescription>
+                  </Alert>
+                )}
                 {error && (
                   <Alert variant="destructive">
-                    <AlertDescription>{error}</AlertDescription>
+                    <AlertDescription className="flex flex-col gap-2">
+                      <span>{error}</span>
+                      {error.includes('xác thực email') && (
+                        <Button 
+                          type="button" 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={handleResendEmail}
+                          disabled={resendingEmail}
+                          className="w-fit mt-1 bg-white text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+                        >
+                          {resendingEmail ? (
+                            <>
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              Đang gửi...
+                            </>
+                          ) : 'Gửi lại email xác thực'}
+                        </Button>
+                      )}
+                    </AlertDescription>
                   </Alert>
                 )}
                 <div className="space-y-2">
