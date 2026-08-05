@@ -258,7 +258,9 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
       const response = await backendAPI.createOrder(orderData);
       const order = response.order;
 
-      // Do NOT clear cart yet. Cart is cleared in order-success page to preserve items if payment fails or is cancelled.
+      // Clear cart immediately upon order creation. 
+      // The order is already in the database and they will pay for the Order, not the Cart.
+      clearCart();
 
       // Store email in sessionStorage for order verification
       sessionStorage.setItem('orderEmail', formData.email || user?.email || '');
