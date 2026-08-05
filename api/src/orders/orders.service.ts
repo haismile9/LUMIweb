@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { CouponsService } from '../coupons/coupons.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order.dto';
@@ -14,6 +16,7 @@ export class OrdersService {
     private readonly ordersRepository: OrdersRepository,
     private readonly couponsService: CouponsService,
     private readonly cartService: CartService,
+    @InjectQueue('order-expire') private readonly expireQueue: Queue,
   ) {}
 
   /**
@@ -33,6 +36,14 @@ export class OrdersService {
 
     const pricing = await this.calculatePricing(cart, dto.shippingMethodCode, dto.couponCode, userId, resolvedEmail);
     const result = await this.runCreateOrderTransaction(cart, dto, userId, resolvedEmail, pricing);
+
+    if (dto.paymentMethod === 'sepay') {
+      await this.expireQueue.add(
+        'expire-order',
+        { orderId: result.order.id },
+        { delay: 15 * 60 * 1000, jobId: `expire-${result.order.id}` },
+      );
+    }
 
     await this.safeInvalidateCartCache(cart.id, userId, cart.sessionId);
 

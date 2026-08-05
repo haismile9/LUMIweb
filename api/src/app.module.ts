@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { RedisModule } from '@nestjs-modules/ioredis';
+import { BullModule } from '@nestjs/bullmq';
 import { APP_GUARD } from '@nestjs/core';
 import { AtGuard } from './common/guards/at.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -54,6 +55,23 @@ import { PaymentsModule } from './payments/payments.module';
           });
         },
       }),
+      inject: [ConfigService],
+    }),
+
+    BullModule.forRootAsync({
+      useFactory: async (configService: ConfigService) => {
+        const redisUrl = configService.get<string>('REDIS_URL') || 'redis://localhost:6379';
+        const url = new URL(redisUrl);
+        return {
+          connection: {
+            host: url.hostname,
+            port: parseInt(url.port) || 6379,
+            password: url.password || undefined,
+            username: url.username || undefined,
+            db: url.pathname ? parseInt(url.pathname.substring(1)) || 0 : 0,
+          },
+        };
+      },
       inject: [ConfigService],
     }),
 

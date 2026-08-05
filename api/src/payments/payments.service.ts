@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { PaymentsRepository } from './repositories/payments.repository';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { SePayWebhookDto } from './dto/sepay-webhook.dto';
@@ -11,6 +13,7 @@ export class PaymentsService {
     private readonly paymentsRepository: PaymentsRepository,
     private readonly configService: ConfigService,
     private readonly paymentContext: PaymentContext,
+    @InjectQueue('order-expire') private readonly expireQueue: Queue,
   ) {}
 
   getMethods() {
@@ -101,6 +104,12 @@ export class PaymentsService {
       // Fully paid
       await this.paymentsRepository.updatePaymentStatus(paymentRecord.id, 'PAID', sepayTransactionId);
       await this.paymentsRepository.updateOrderPaymentStatus(order.id, 'PAID', sepayTransactionId);
+      
+      // Optionally remove the expire job
+      await this.expireQueue.remove(`expire-${order.id}`).catch(() => {
+        // ignore errors if job already processed or not found
+      });
+      
       return { success: true, message: 'Order marked as PAID' };
     } else {
       // Failed - Amount does not match
