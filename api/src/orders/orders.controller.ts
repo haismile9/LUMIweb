@@ -106,13 +106,15 @@ export class OrdersController {
     return this.ordersService.updateStatus(id, updateOrderStatusDto);
   }
 
+  @Public()
   @Post(':id/cancel')
   cancel(
     @Param('id') id: string,
     @Body('reason') reason: string,
-    @GetCurrentUser('id') userId: string,
+    @Body('email') email?: string,
+    @GetCurrentUser('id') userId?: string,
   ) {
-    return this.ordersService.cancel(id, userId, reason);
+    return this.ordersService.cancel(id, userId, email, reason);
   }
 
   @Roles(UserRole.ADMIN, UserRole.STAFF)

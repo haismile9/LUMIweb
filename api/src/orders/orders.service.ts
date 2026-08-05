@@ -371,10 +371,17 @@ export class OrdersService {
     });
   }
 
-  async cancel(id: string, userId: string, reason?: string) {
+  async cancel(id: string, userId?: string, email?: string, reason?: string) {
     const order = await this.ordersRepository.getOrderByIdForCancel(id);
     if (!order) throw new NotFoundException('Order not found');
-    if (order.userId !== userId) throw new ForbiddenException('Forbidden order');
+    
+    // Check permission
+    if (order.userId) {
+      if (order.userId !== userId) throw new ForbiddenException('Forbidden order');
+    } else {
+      if (!email || order.email !== email) throw new ForbiddenException('Forbidden order');
+    }
+    
     if (!['PENDING', 'CONFIRMED'].includes(order.status)) {
       throw new BadRequestException('Order cannot be cancelled');
     }
@@ -383,7 +390,7 @@ export class OrdersService {
       const cancelClaim = await this.ordersRepository.updateManyOrders(
         {
           id,
-          userId,
+          userId: order.userId,
           status: { in: [OrderStatus.PENDING, OrderStatus.CONFIRMED] },
         },
         {

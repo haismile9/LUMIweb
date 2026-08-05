@@ -139,7 +139,8 @@ export default function PaymentPage({
     // 1. Cancel the order on the backend to restore inventory
     if (order && order.id) {
       try {
-        await backendAPI.cancelOrder(order.id);
+        const email = sessionStorage.getItem('orderEmail');
+        await backendAPI.cancelOrder(order.id, 'Khách hàng hủy trên trang thanh toán', email || undefined);
       } catch (error) {
         console.warn('Failed to cancel order on backend:', error);
       }
@@ -147,6 +148,20 @@ export default function PaymentPage({
 
     // 2. Restore items to cart
     if (order && order.items) {
+      const itemsToRestore = order.items.map((item: any) => ({
+        productId: item.productId,
+        variantId: item.variantId || item.productId,
+        quantity: Number(item.quantity),
+      }));
+      
+      try {
+        const { restoreItems } = await import('@/components/cart/actions');
+        await restoreItems(itemsToRestore);
+      } catch (err) {
+        console.error('Failed to restore items to backend cart', err);
+      }
+      
+      // Update local store for immediate UI response
       const { addToCart } = useCartStore.getState();
       order.items.forEach((item: any) => {
         addToCart({

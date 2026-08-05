@@ -52,7 +52,7 @@ export class OrdersRepository {
     const client = tx || this.prisma;
     return client.order.findUnique({
       where: { id },
-      select: { id: true, userId: true, status: true, customerNote: true },
+      select: { id: true, userId: true, email: true, status: true, customerNote: true },
     });
   }
 

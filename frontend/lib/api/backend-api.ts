@@ -288,10 +288,10 @@ export const backendAPI = {
     return backendFetch<{ data: any }>(`/orders/number/${orderNumber}?email=${encodeURIComponent(email)}`);
   },
 
-  async cancelOrder(id: string, reason: string = 'Khách hàng hủy trên trang thanh toán') {
+  async cancelOrder(id: string, reason: string = 'Khách hàng hủy trên trang thanh toán', email?: string) {
     return backendFetch<{ message: string; data?: any }>(`/orders/${id}/cancel`, {
       method: 'POST',
-      body: JSON.stringify({ reason }),
+      body: JSON.stringify({ reason, email }),
     });
   },
 
