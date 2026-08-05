@@ -95,7 +95,7 @@ export const useCartStore = create<CartState>()(
       },
 
       clearCart: () => {
-        set({ items: [], totalItems: 0, totalPrice: 0 });
+        set({ cartId: null, sessionId: null, items: [], totalItems: 0, totalPrice: 0 });
       },
     }),
     {

@@ -138,6 +138,13 @@ export async function getCart(): Promise<Cart | null> {
     // Backend expects sessionId or userId for GET /cart
     // We use cartId as sessionId since we store cartId in cookie
     const response = await backendAPI.getCart(cartId);
+    
+    if (!response.data || response.data.status === 'CONVERTED') {
+      const cookieStore = await cookies();
+      cookieStore.delete(CART_COOKIE);
+      return null;
+    }
+    
     return transformCart(response.data);
   } catch (error) {
     console.error('Error fetching cart:', error);
@@ -175,11 +182,22 @@ export async function addItem(variantId: string | undefined, productId: string |
     console.log('Adding item:', { productId, variantId });
     
     // Add item to cart
-    const response = await backendAPI.addToCart(cartId, {
+    const response = (await backendAPI.addToCart(cartId, {
       productId: productId,
       variantId: variantId,
       quantity: 1,
-    });
+    })) as any;
+    
+    if (response.newCartId && response.newCartId !== cartId) {
+      const cookieStore = await cookies();
+      cookieStore.set(CART_COOKIE, response.newCartId, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24 * 30, // 30 days
+      });
+      console.log('Cookie updated with new recovered cart ID:', response.newCartId);
+    }
     
     console.log('Add item response:', JSON.stringify(response, null, 2));
     
@@ -202,7 +220,16 @@ export async function updateItem({ lineId, quantity }: {
     const cartId = (await cookies()).get(CART_COOKIE)?.value;
     if (!cartId) return null;
     
-    const response = await backendAPI.updateCartItem(cartId, lineId, quantity);
+    const response = (await backendAPI.updateCartItem(cartId, lineId, quantity)) as any;
+    
+    if (response.newCartId && response.newCartId !== cartId) {
+      (await cookies()).set(CART_COOKIE, response.newCartId, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24 * 30, // 30 days
+      });
+    }
     
     revalidateTag(TAGS.cart);
     return transformCart(response.data);
@@ -217,15 +244,27 @@ export async function restoreItems(items: Array<{ productId: string; variantId: 
   if (!items || items.length === 0) return null;
   
   try {
-    const cartId = await getOrCreateCartId();
+    let currentCartId = await getOrCreateCartId();
     
     let response;
+    const cookieStore = await cookies();
+    
     for (const item of items) {
-      response = await backendAPI.addToCart(cartId, {
+      response = (await backendAPI.addToCart(currentCartId, {
         productId: item.productId,
         variantId: item.variantId,
         quantity: item.quantity,
-      });
+      })) as any;
+      
+      if (response.newCartId && response.newCartId !== currentCartId) {
+        currentCartId = response.newCartId;
+        cookieStore.set(CART_COOKIE, currentCartId, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax',
+          maxAge: 60 * 60 * 24 * 30, // 30 days
+        });
+      }
     }
     
     revalidateTag(TAGS.cart);

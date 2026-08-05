@@ -28,7 +28,7 @@ export async function Footer() {
         style={{ backgroundColor: '#1800ad' }}
         className="w-full min-h-[400px] md:min-h-[532px] p-sides md:p-11 text-white rounded-[12px] flex flex-col justify-between gap-8 md:gap-12"
       >
-        <div className="flex flex-col justify-between md:flex-row flex-1">
+        <div className="flex flex-col justify-between md:flex-ro  w flex-1">
           <LogoSvg className="w-full max-w-[800px] max-h-[300px] object-contain object-left-top block" />
           <div className="max-md:hidden text-right">
             <ul className="mt-5 flex flex-col gap-1.5 leading-5">
