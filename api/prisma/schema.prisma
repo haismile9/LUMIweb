@@ -489,6 +489,7 @@ model Order {
   shippingAddress Address?      @relation("ShippingAddress", fields: [shippingAddressId], references: [id])
   billingAddress  Address?      @relation("BillingAddress", fields: [billingAddressId], references: [id])
   couponUsages    CouponUsage[]
+  payments        Payment[]
 
   @@index([userId])
   @@index([orderNumber])
@@ -524,6 +525,34 @@ enum FulfillmentStatus {
   UNFULFILLED
   PARTIALLY_FULFILLED
   FULFILLED
+}
+
+// ============================================
+// PAYMENTS
+// ============================================
+
+model Payment {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  orderId        String        @db.Uuid
+  
+  method         String        // e.g., "cod", "sepay", "vnpay"
+  status         PaymentStatus @default(PENDING)
+  amount         Decimal       @db.Decimal(10, 2)
+  
+  // Strategy-specific fields
+  qrCode         String?       @db.Text
+  sepayReference String?       @unique  // idempotency key
+  transactionData Json?        // raw webhook payload
+  
+  paidAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  order          Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([sepayReference])
+  @@map("payments")
 }
 
 model OrderItem {

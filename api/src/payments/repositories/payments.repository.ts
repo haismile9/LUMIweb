@@ -32,6 +32,30 @@ export class PaymentsRepository {
     });
   }
 
+  async findPaymentBySepayReference(reference: string) {
+    return this.prisma.payment.findUnique({
+      where: { sepayReference: reference },
+    });
+  }
+
+  async findPaymentByOrderId(orderId: string) {
+    return this.prisma.payment.findFirst({
+      where: { orderId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async updatePaymentStatus(paymentId: string, status: 'PAID' | 'PARTIALLY_PAID', reference: string) {
+    return this.prisma.payment.update({
+      where: { id: paymentId },
+      data: {
+        status,
+        sepayReference: reference,
+        paidAt: status === 'PAID' ? new Date() : null,
+      },
+    });
+  }
+
   async updateOrderPaymentStatus(orderId: string, status: 'PAID' | 'PARTIALLY_PAID', transactionId: string) {
     return this.prisma.order.update({
       where: { id: orderId },

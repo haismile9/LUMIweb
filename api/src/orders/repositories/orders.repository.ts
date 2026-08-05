@@ -33,6 +33,10 @@ export class OrdersRepository {
         user: {
           select: { id: true, name: true, email: true, phone: true, avatar: true },
         },
+        payments: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
       },
     });
   }
@@ -94,6 +98,10 @@ export class OrdersRepository {
         items: true,
         shippingAddress: true,
         billingAddress: true,
+        payments: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
       },
     });
   }

@@ -4,11 +4,20 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { PaymentsRepository } from './repositories/payments.repository';
+import { PaymentContext } from './payment-context';
+import { CashPaymentStrategy } from './strategies/cash.strategy';
+import { VietQrSePayStrategy } from './strategies/sepay.strategy';
 
 @Module({
   imports: [PrismaModule, ConfigModule],
   controllers: [PaymentsController],
-  providers: [PaymentsService, PaymentsRepository],
+  providers: [
+    PaymentsService, 
+    PaymentsRepository,
+    PaymentContext,
+    CashPaymentStrategy,
+    VietQrSePayStrategy,
+  ],
   exports: [PaymentsService],
 })
 export class PaymentsModule {}

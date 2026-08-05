@@ -187,11 +187,7 @@ export default function PaymentPage({
     );
   }
 
-  const BANK_ID = 'ACB';
-  const ACCOUNT_NO = '28833577';
-  const AMOUNT = order.total;
-  const CONTENT = order.orderNumber;
-  const QR_URL = `https://img.vietqr.io/image/${BANK_ID}-${ACCOUNT_NO}-compact.jpg?amount=${AMOUNT}&addInfo=${CONTENT}&accountName=LUMI`;
+  const QR_URL = order.payments?.[0]?.qrCode || `https://img.vietqr.io/image/ACB-28833577-compact.jpg?amount=${order.total}&addInfo=${order.orderNumber}&accountName=LUMI`;
 
   return (
     <div className="min-h-screen bg-gray-50 py-12 flex flex-col items-center">
@@ -209,7 +205,7 @@ export default function PaymentPage({
               </div>
               <div className="flex justify-between border-b border-gray-100 pb-2">
                 <span className="text-gray-600">Số tiền:</span>
-                <span className="font-bold text-red-600 text-base">{formatVnd(AMOUNT)}</span>
+                <span className="font-bold text-red-600 text-base">{formatVnd(order.total)}</span>
               </div>
               <div className="flex justify-between items-center pb-2">
                 <span className="text-gray-600">Hết hạn sau:</span>

@@ -3,12 +3,14 @@ import { ConfigService } from '@nestjs/config';
 import { PaymentsRepository } from './repositories/payments.repository';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { SePayWebhookDto } from './dto/sepay-webhook.dto';
+import { PaymentContext } from './payment-context';
 
 @Injectable()
 export class PaymentsService {
   constructor(
     private readonly paymentsRepository: PaymentsRepository,
     private readonly configService: ConfigService,
+    private readonly paymentContext: PaymentContext,
   ) {}
 
   getMethods() {
@@ -43,16 +45,10 @@ export class PaymentsService {
       throw new BadRequestException('Order is already paid');
     }
 
-    const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
-    const paymentUrl = `${frontendUrl}/payment/${encodeURIComponent(order.orderNumber)}`;
-
     await this.paymentsRepository.updateOrderPaymentMethod(orderId, methodUpper);
 
-    if (methodUpper === 'SEPAY' || methodUpper === 'COD') {
-      return { success: true, checkoutURL: paymentUrl };
-    }
-
-    throw new BadRequestException(`Unsupported payment method: ${methodUpper}`);
+    // Use Payment Context (Strategy Pattern)
+    return this.paymentContext.initiate(methodUpper, order);
   }
 
   async handleSePayWebhook(dto: SePayWebhookDto) {
@@ -79,27 +75,36 @@ export class PaymentsService {
     }
 
     // 3. Idempotency Check using SePay's unique `id`
-    // Convert SePay ID to string to match Prisma's transactionId field type
     const sepayTransactionId = String(dto.id);
-    if (order.transactionId === sepayTransactionId) {
+    
+    // Check if Payment record already exists for this transaction
+    const existingPayment = await this.paymentsRepository.findPaymentBySepayReference(sepayTransactionId);
+    if (existingPayment) {
       return { success: true, message: 'Transaction already processed' };
     }
     
-    // Also, if the order is already PAID by some other means, we might want to just log it
     if (order.paymentStatus === 'PAID') {
       console.warn(`[SePay Webhook] Order ${orderNumber} is already PAID but received a new transfer ${sepayTransactionId}`);
       return { success: true, message: 'Order already paid by another transaction' };
     }
 
+    // Find the pending payment record for this order
+    const paymentRecord = await this.paymentsRepository.findPaymentByOrderId(order.id);
+    if (!paymentRecord) {
+      console.warn(`[SePay Webhook] No Payment record found for order ${order.id}`);
+      return { success: true, message: 'No payment record found' };
+    }
+
     // 4. Amount Matching
-    // Convert order.total to a number for comparison
     const orderTotal = Number(order.total);
     if (dto.transferAmount >= orderTotal) {
       // Fully paid
+      await this.paymentsRepository.updatePaymentStatus(paymentRecord.id, 'PAID', sepayTransactionId);
       await this.paymentsRepository.updateOrderPaymentStatus(order.id, 'PAID', sepayTransactionId);
       return { success: true, message: 'Order marked as PAID' };
     } else {
-      // Partially paid - flag this
+      // Partially paid
+      await this.paymentsRepository.updatePaymentStatus(paymentRecord.id, 'PARTIALLY_PAID', sepayTransactionId);
       await this.paymentsRepository.updateOrderPaymentStatus(order.id, 'PARTIALLY_PAID', sepayTransactionId);
       console.warn(`[SePay Webhook] Partial payment for ${orderNumber}. Expected: ${orderTotal}, Received: ${dto.transferAmount}`);
       return { success: true, message: 'Order marked as PARTIALLY_PAID' };
