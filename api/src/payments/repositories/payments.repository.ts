@@ -45,7 +45,7 @@ export class PaymentsRepository {
     });
   }
 
-  async updatePaymentStatus(paymentId: string, status: 'PAID' | 'PARTIALLY_PAID', reference: string) {
+  async updatePaymentStatus(paymentId: string, status: 'PAID' | 'FAILED', reference: string) {
     return this.prisma.payment.update({
       where: { id: paymentId },
       data: {
@@ -56,7 +56,7 @@ export class PaymentsRepository {
     });
   }
 
-  async updateOrderPaymentStatus(orderId: string, status: 'PAID' | 'PARTIALLY_PAID', transactionId: string) {
+  async updateOrderPaymentStatus(orderId: string, status: 'PAID' | 'FAILED', transactionId: string) {
     return this.prisma.order.update({
       where: { id: orderId },
       data: {

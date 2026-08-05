@@ -103,11 +103,11 @@ export class PaymentsService {
       await this.paymentsRepository.updateOrderPaymentStatus(order.id, 'PAID', sepayTransactionId);
       return { success: true, message: 'Order marked as PAID' };
     } else {
-      // Partially paid
-      await this.paymentsRepository.updatePaymentStatus(paymentRecord.id, 'PARTIALLY_PAID', sepayTransactionId);
-      await this.paymentsRepository.updateOrderPaymentStatus(order.id, 'PARTIALLY_PAID', sepayTransactionId);
-      console.warn(`[SePay Webhook] Partial payment for ${orderNumber}. Expected: ${orderTotal}, Received: ${dto.transferAmount}`);
-      return { success: true, message: 'Order marked as PARTIALLY_PAID' };
+      // Failed - Amount does not match
+      await this.paymentsRepository.updatePaymentStatus(paymentRecord.id, 'FAILED', sepayTransactionId);
+      await this.paymentsRepository.updateOrderPaymentStatus(order.id, 'FAILED', sepayTransactionId);
+      console.warn(`[SePay Webhook] Invalid amount for ${orderNumber}. Expected: ${orderTotal}, Received: ${dto.transferAmount}`);
+      return { success: true, message: 'Order marked as FAILED due to invalid amount' };
     }
   }
 }
