@@ -41,7 +41,7 @@ export class OrdersService {
       await this.expireQueue.add(
         'expire-order',
         { orderId: result.order.id },
-        { delay: 15 * 60 * 1000, jobId: `expire-${result.order.id}` },
+        { delay: 10 * 60 * 1000, jobId: `expire-${result.order.id}` },
       );
     }
 
