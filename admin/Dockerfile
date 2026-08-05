@@ -15,6 +15,8 @@ WORKDIR /app
 # Build-time envs for Vite client bundle
 ARG VITE_API_URL
 ENV VITE_API_URL=${VITE_API_URL}
+ARG VITE_FRONTEND_URL
+ENV VITE_FRONTEND_URL=${VITE_FRONTEND_URL}
 
 COPY package*.json ./
 RUN npm ci

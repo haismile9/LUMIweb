@@ -169,6 +169,10 @@ services:
       SEPAY_SECRET_KEY: ${SEPAY_SECRET_KEY}
       SEPAY_WEBHOOK_API_KEY: ${SEPAY_WEBHOOK_API_KEY}
       
+      # Initial Admin Seed
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      
     volumes:
       - uploads_data:/app/public/uploads
     networks:
@@ -214,6 +218,7 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL:-/api}
+        VITE_FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
     container_name: lumi-admin
     restart: always
     depends_on:

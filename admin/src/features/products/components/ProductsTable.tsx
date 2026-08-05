@@ -64,7 +64,10 @@ export function ProductsTable({
         key: 'view',
         icon: <EyeOutlined />,
         label: 'Xem trên web',
-        onClick: () => window.open(`http://localhost:3000/product/${record.handle}`, '_blank'),
+        onClick: () => {
+          const frontendUrl = import.meta.env.VITE_FRONTEND_URL || 'http://localhost:3000';
+          window.open(`${frontendUrl}/product/${record.handle}`, '_blank');
+        },
       },
       {
         key: 'edit',

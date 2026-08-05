@@ -16,14 +16,18 @@ export class CartCacheService {
   }
 
   async getCartFromCache(key: string): Promise<FormattedCart | null> {
-    const cached = await this.redis.get(key);
-    if (cached) {
-      try {
-        return JSON.parse(cached) as FormattedCart;
-      } catch (err) {
-        this.logger.error(`Invalid cached cart payload for ${key}: ${err instanceof Error ? err.message : String(err)}`);
-        await this.redis.del(key);
+    try {
+      const cached = await this.redis.get(key);
+      if (cached) {
+        try {
+          return JSON.parse(cached) as FormattedCart;
+        } catch (err) {
+          this.logger.error(`Invalid cached cart payload for ${key}: ${err instanceof Error ? err.message : String(err)}`);
+          await this.redis.del(key).catch(() => {});
+        }
       }
+    } catch (err) {
+      this.logger.warn(`[Cart] Failed to get cart from Redis cache: ${err instanceof Error ? err.message : String(err)}`);
     }
     return null;
   }

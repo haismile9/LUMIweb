@@ -32,20 +32,16 @@ export async function Footer() {
           <LogoSvg className="w-full max-w-[800px] max-h-[300px] object-contain object-left-top block" />
           <div className="max-md:hidden text-right">
             <ul className="mt-5 flex flex-col gap-1.5 leading-5">
-              {cmsPages.length > 0 ? (
-                cmsPages.map((page: any) => (
-                  <li key={page.id}>
-                    <Link
-                      href={`/${page.handle}`}
-                      className="text-background/80 transition-colors hover:underline hover:text-background"
-                    >
-                      {page.title}
-                    </Link>
-                  </li>
-                ))
-              ) : (
-                <li className="text-background/60">Chưa có trang CMS</li>
-              )}
+              {cmsPages.map((page: any) => (
+                <li key={page.id}>
+                  <Link
+                    href={`/${page.handle}`}
+                    className="text-background/80 transition-colors hover:underline hover:text-background"
+                  >
+                    {page.title}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
