@@ -160,31 +160,32 @@ export default function OrderSuccessPage({
           </div>
         </div>
 
-        {/* Contact Information */}
-        <div className="border-b pb-4 mb-4">
-          <h3 className="font-semibold mb-2">Thông tin liên hệ</h3>
-          <div className="text-sm space-y-1">
-            <p className="text-gray-600">Email: <span className="text-black">{order.email}</span></p>
-            <p className="text-gray-600">Số điện thoại: <span className="text-black">{order.phone}</span></p>
-          </div>
-        </div>
-
-        {/* Shipping Address */}
-        {order.shippingAddress && (
-          <div className="border-b pb-4 mb-4">
-            <h3 className="font-semibold mb-2">Địa chỉ giao hàng</h3>
-            <div className="text-sm text-gray-700">
-              <p>{order.shippingAddress.name}</p>
-              <p>{order.shippingAddress.address1}</p>
-              {order.shippingAddress.address2 && <p>{order.shippingAddress.address2}</p>}
-              <p>
-                {order.shippingAddress.city}
-                {order.shippingAddress.province && `, ${order.shippingAddress.province}`}
-              </p>
-              {order.shippingAddress.zip && <p>{order.shippingAddress.zip}</p>}
+        {/* Contact & Shipping Address - 2 Columns */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-b pb-4 mb-4">
+          <div>
+            <h3 className="font-semibold mb-2">Thông tin liên hệ</h3>
+            <div className="text-sm space-y-1">
+              <p className="text-gray-600">Email: <span className="text-black">{order.email}</span></p>
+              <p className="text-gray-600">Số điện thoại: <span className="text-black">{order.phone}</span></p>
             </div>
           </div>
-        )}
+
+          {order.shippingAddress && (
+            <div>
+              <h3 className="font-semibold mb-2">Địa chỉ giao hàng</h3>
+              <div className="text-sm text-gray-700">
+                <p>{order.shippingAddress.name}</p>
+                <p>{order.shippingAddress.address1}</p>
+                {order.shippingAddress.address2 && <p>{order.shippingAddress.address2}</p>}
+                <p>
+                  {order.shippingAddress.city}
+                  {order.shippingAddress.province && `, ${order.shippingAddress.province}`}
+                </p>
+                {order.shippingAddress.zip && <p>{order.shippingAddress.zip}</p>}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Order Items */}
         <div className="mb-4">

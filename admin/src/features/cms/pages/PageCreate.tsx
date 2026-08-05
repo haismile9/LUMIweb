@@ -15,6 +15,8 @@ import {
   SaveOutlined,
 } from '@ant-design/icons';
 import { useCreatePageMutation } from '../hooks/usePages';
+import ReactQuill from 'react-quill';
+import 'react-quill/dist/quill.snow.css';
 
 const { Title } = Typography;
 const { TextArea } = Input;
@@ -107,12 +109,9 @@ export default function PageCreate() {
                   label="Nội dung trang"
                   name="body"
                   rules={[{ required: true, message: 'Vui lòng nhập nội dung' }]}
-                  extra="Hỗ trợ HTML. Sử dụng các thẻ như <h2>, <p>, <ul>, <img>..."
+                  extra="Sẽ hiển thị chi tiết ở phần dưới của trang."
                 >
-                  <TextArea
-                    rows={15}
-                    placeholder="Nhập nội dung trang (hỗ trợ HTML)..."
-                  />
+                  <ReactQuill theme="snow" placeholder="Nhập nội dung trang (hỗ trợ HTML)..." />
                 </Form.Item>
               </Card>
 

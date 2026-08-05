@@ -14,10 +14,6 @@ type CmsPage = {
 };
 
 async function getPage(handle: string): Promise<CmsPage | null> {
-  if (handle === 've-chung-toi' || handle === 'about-us') {
-    return null;
-  }
-
   try {
     return await pagesApi.getByHandle(handle) as CmsPage;
   } catch (error) {

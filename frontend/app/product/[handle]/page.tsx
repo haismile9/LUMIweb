@@ -51,9 +51,12 @@ export async function generateMetadata(props: { params: Promise<{ handle: string
   const { url, width, height, altText: alt } = product.featuredImage || {};
   const indexable = !product.tags.includes(HIDDEN_PRODUCT_TAG);
 
+  const title = product.seo?.title || product.title;
+  const description = product.seo?.description || product.description || `Mua ${product.title} chính hãng tại LUMI Eyewear. Kính thời trang chất lượng, dễ đeo mỗi ngày.`;
+
   return {
-    title: product.seo.title || product.title,
-    description: product.seo.description || product.description,
+    title: title,
+    description: description,
     robots: {
       index: indexable,
       follow: indexable,
@@ -62,18 +65,31 @@ export async function generateMetadata(props: { params: Promise<{ handle: string
         follow: indexable,
       },
     },
-    openGraph: url
-      ? {
-          images: [
+    alternates: {
+      canonical: `/product/${product.handle}`,
+    },
+    openGraph: {
+      title: title,
+      description: description,
+      url: `/product/${product.handle}`,
+      type: 'website',
+      images: url
+        ? [
             {
               url,
-              width,
-              height,
-              alt,
+              width: width || 800,
+              height: height || 800,
+              alt: alt || title,
             },
-          ],
-        }
-      : null,
+          ]
+        : [],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: title,
+      description: description,
+      images: url ? [url] : [],
+    },
   };
 }
 

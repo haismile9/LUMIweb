@@ -63,8 +63,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ id: s
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-bold tracking-tight mb-8">Thanh toán</h1>
+    <div className="min-h-screen bg-white">
       <CheckoutForm cart={cart} />
     </div>
   );

@@ -86,11 +86,6 @@ export class PaymentsService {
       return { success: true, message: 'Transaction already processed' };
     }
     
-    if (order.paymentStatus === 'PAID') {
-      console.warn(`[SePay Webhook] Order ${orderNumber} is already PAID but received a new transfer ${sepayTransactionId}`);
-      return { success: true, message: 'Order already paid by another transaction' };
-    }
-
     // Find the pending payment record for this order
     const paymentRecord = await this.paymentsRepository.findPaymentByOrderId(order.id);
     if (!paymentRecord) {
@@ -101,9 +96,19 @@ export class PaymentsService {
     // 4. Amount Matching
     const orderTotal = Number(order.total);
     if (dto.transferAmount >= orderTotal) {
-      // Fully paid
-      await this.paymentsRepository.updatePaymentStatus(paymentRecord.id, 'PAID', sepayTransactionId);
-      await this.paymentsRepository.updateOrderPaymentStatus(order.id, 'PAID', sepayTransactionId);
+      // Fully paid or Overpaid
+      const result = await this.paymentsRepository.handleWebhookSuccess(
+        order.id, 
+        paymentRecord.id, 
+        sepayTransactionId, 
+        dto.transferAmount, 
+        dto
+      );
+      
+      if (!result.success) {
+        console.warn(`[SePay Webhook] Order ${order.id} was already cancelled/paid. Created ORPHANED payment ${sepayTransactionId}. Refund required.`);
+        return { success: true, message: 'Order was cancelled, created ORPHANED payment' };
+      }
       
       // Optionally remove the expire job
       await this.expireQueue.remove(`expire-${order.id}`).catch(() => {
@@ -112,7 +117,7 @@ export class PaymentsService {
       
       return { success: true, message: 'Order marked as PAID' };
     } else {
-      // Failed - Amount does not match
+      // Failed - Amount does not match (Underpaid)
       await this.paymentsRepository.updatePaymentStatus(paymentRecord.id, 'FAILED', sepayTransactionId);
       await this.paymentsRepository.updateOrderPaymentStatus(order.id, 'FAILED', sepayTransactionId);
       console.warn(`[SePay Webhook] Invalid amount for ${orderNumber}. Expected: ${orderTotal}, Received: ${dto.transferAmount}`);

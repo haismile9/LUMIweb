@@ -36,6 +36,10 @@ export function Header({ collections }: HeaderProps) {
 
   // Logout moved to Account page; header no longer shows logout button.
 
+  if (pathname.startsWith('/checkout')) {
+    return null;
+  }
+
   return (
     <header className="grid fixed top-0 left-0 z-50 grid-cols-3 items-start w-full p-sides md:grid-cols-12 md:gap-sides pointer-events-none">
       <div className="block flex-none md:hidden pointer-events-auto">

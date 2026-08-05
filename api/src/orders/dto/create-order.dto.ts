@@ -46,10 +46,6 @@ export class CreateOrderDto {
 
   @IsString()
   @IsOptional()
-  customerNote?: string;
-
-  @IsString()
-  @IsOptional()
   couponCode?: string;
 
   @IsString()

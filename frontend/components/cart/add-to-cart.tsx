@@ -81,7 +81,7 @@ export function AddToCartButton({
   const isDisabled = !product.availableForSale || !resolvedVariant || isLoading;
 
   const handleAddToCart = async () => {
-    if (!resolvedVariant || !cartId) return;
+    if (!resolvedVariant) return;
 
     try {
       const productId = extractProductId(product.id);

@@ -26,10 +26,32 @@ const playwriteIE = Playwrite_IE({
   weight: ['100', '200', '300', '400'],
 });
 
+const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://lumieyewear.vn';
+
 export const metadata: Metadata = {
-  title: 'LUMI Eyewear',
+  metadataBase: new URL(baseUrl),
+  title: {
+    template: '%s | LUMI Eyewear',
+    default: 'LUMI Eyewear | Kính mắt thời trang tinh gọn',
+  },
   description: 'LUMI Eyewear - cửa hàng kính thời trang tinh gọn, hiện đại và dễ đeo mỗi ngày.',
-  generator: 'v0.app'
+  generator: 'v0.app',
+  icons: {
+    icon: '/LUMI.svg',
+    shortcut: '/LUMI.svg',
+    apple: '/LUMI.svg',
+  },
+  openGraph: {
+    title: 'LUMI Eyewear',
+    description: 'LUMI Eyewear - cửa hàng kính thời trang tinh gọn, hiện đại và dễ đeo mỗi ngày.',
+    type: 'website',
+    siteName: 'LUMI Eyewear',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'LUMI Eyewear',
+    description: 'LUMI Eyewear - cửa hàng kính thời trang tinh gọn, hiện đại và dễ đeo mỗi ngày.',
+  },
 };
 
 export default async function RootLayout({

@@ -146,40 +146,9 @@ export default function PaymentPage({
       }
     }
 
-    // 2. Restore items to cart
-    if (order && order.items) {
-      const itemsToRestore = order.items.map((item: any) => ({
-        productId: item.productId,
-        variantId: item.variantId || item.productId,
-        quantity: Number(item.quantity),
-      }));
-      
-      try {
-        const { restoreItems } = await import('@/components/cart/actions');
-        await restoreItems(itemsToRestore);
-      } catch (err) {
-        console.error('Failed to restore items to backend cart', err);
-      }
-      
-      // Update local store for immediate UI response
-      const { addToCart } = useCartStore.getState();
-      order.items.forEach((item: any) => {
-        addToCart({
-          id: Math.random().toString(36).substring(7),
-          productId: item.productId,
-          variantId: item.variantId,
-          title: item.title || item.product?.title || 'Sản phẩm',
-          variantTitle: item.variantTitle !== 'Default Title' ? item.variantTitle : undefined,
-          price: Number(item.price),
-          quantity: Number(item.quantity),
-          imageUrl: item.imageUrl || item.product?.images?.[0]?.url,
-          handle: item.product?.handle || item.productId,
-        });
-      });
-    }
-
-    toast.success('Đã hủy giao dịch và khôi phục giỏ hàng');
-    router.replace('/'); 
+    toast.success('Đã hủy giao dịch');
+    const { cartId } = useCartStore.getState();
+    router.replace(cartId ? `/checkout/${cartId}` : '/'); 
   };
 
   if (loading) {

@@ -16,8 +16,16 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { addressesApi } from '@/lib/api-client';
 import { useAuthStore } from '@/store/auth-store';
+import { useVnUnits } from '@/hooks/use-vn-units';
 
 interface Address {
   id: string;
@@ -38,6 +46,7 @@ export default function AddressesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const user = useAuthStore((state) => state.user);
+  const { vnUnits, getWards } = useVnUnits();
   
   // Form state
   const [formData, setFormData] = useState({
@@ -196,9 +205,10 @@ export default function AddressesPage() {
               <CardContent className="space-y-4">
                 <div className="text-sm">
                   <p>{address.address1}</p>
-                  {address.address2 && <p>{address.address2}</p>}
                   <p>
-                    {address.city}, {address.province} {address.zip}
+                    {address.address2 ? `${address.address2}, ` : ''}
+                    {address.city ? `${address.city}, ` : ''}
+                    {address.province}
                   </p>
                   <p>{address.country}</p>
                 </div>
@@ -246,7 +256,7 @@ export default function AddressesPage() {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="address1">Địa chỉ</Label>
+                <Label htmlFor="address1">Địa chỉ cụ thể</Label>
                 <Input 
                   id="address1" 
                   placeholder="123 Đường ABC" 
@@ -256,32 +266,41 @@ export default function AddressesPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="address2">Địa chỉ 2 (tùy chọn)</Label>
-                <Input 
-                  id="address2" 
-                  placeholder="Căn hộ, tầng..." 
+                <Label htmlFor="province">Tỉnh/Thành phố</Label>
+                <Select
+                  value={formData.province}
+                  onValueChange={(val) => setFormData({ ...formData, province: val, address2: '' })}
+                >
+                  <SelectTrigger id="province">
+                    <SelectValue placeholder="Chọn Tỉnh/Thành phố" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {vnUnits.map((p) => (
+                      <SelectItem key={p.Code} value={p.Name}>
+                        {p.Name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="address2">Phường/Xã</Label>
+                <Select
                   value={formData.address2}
-                  onChange={(e) => setFormData({ ...formData, address2: e.target.value })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="city">Tỉnh/Thành phố</Label>
-                <Input 
-                  id="city" 
-                  placeholder="Hà Nội" 
-                  value={formData.city}
-                  onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="zip">Mã bưu điện (tùy chọn)</Label>
-                <Input 
-                  id="zip" 
-                  placeholder="100000" 
-                  value={formData.zip}
-                  onChange={(e) => setFormData({ ...formData, zip: e.target.value })}
-                />
+                  onValueChange={(val) => setFormData({ ...formData, address2: val })}
+                  disabled={!formData.province}
+                >
+                  <SelectTrigger id="address2">
+                    <SelectValue placeholder="Chọn Phường/Xã" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {getWards(formData.province).map((w: any) => (
+                      <SelectItem key={w.Code} value={w.FullName}>
+                        {w.FullName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? 'Đang lưu...' : (editingAddress ? 'Cập nhật' : 'Lưu địa chỉ')}

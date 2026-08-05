@@ -5,7 +5,7 @@ import { CouponsService } from '../coupons/coupons.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order.dto';
 import { OrderQueryDto } from './dto/order-query.dto';
-import { OrderStatus, PaymentStatus, FulfillmentStatus, Prisma } from '@prisma/client';
+import { OrderStatus, PaymentStatus, FulfillmentStatus, Prisma, CancelReason, UserRole } from '@prisma/client';
 import { CartService } from '../cart/cart.service';
 import { OrdersRepository } from './repositories/orders.repository';
 import crypto from 'crypto';
@@ -168,12 +168,8 @@ export class OrdersService {
   ) {
     try {
       return await this.ordersRepository.runTransaction(async (tx) => {
-        const cartClaim = await this.ordersRepository.claimCart(cart.id, tx);
-
-        if (cartClaim.count === 0) {
-          throw new BadRequestException('Cart has already been checked out');
-        }
-
+        // Remove claimCart, keeping cart ACTIVE until payment completes
+        // Deduct inventory first
         await this.ordersRepository.deductInventory(cart.items, tx);
 
         let finalAddressId = dto.shippingAddressId;
@@ -185,7 +181,7 @@ export class OrdersService {
           finalAddressId = address.id;
         }
 
-        const order = await this.createOrderRecord(tx, cart, dto, userId, resolvedEmail, pricing, finalAddressId);
+        const { order, cancelToken } = await this.createOrderRecord(tx, cart, dto, userId, resolvedEmail, pricing, finalAddressId);
 
         await this.ordersRepository.createOrderItems(
           cart.items.map((item: any) => ({
@@ -210,6 +206,7 @@ export class OrdersService {
         return {
           message: 'Order created successfully',
           order,
+          cancelToken,
         };
       });
     } catch (error) {
@@ -238,7 +235,16 @@ export class OrdersService {
     const orderNumber = `LUMI-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const orderPhone = cart.user?.phone || dto.newShippingAddress?.phone || null;
 
-    return this.ordersRepository.createOrder({
+    let paymentExpiresAt: Date | null = null;
+    // Timeout for online payment methods like sepay
+    if (dto.paymentMethod === 'sepay' || dto.paymentMethod === 'vnpay') {
+      paymentExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    }
+
+    const cancelToken = crypto.randomBytes(16).toString('hex');
+    const cancelTokenHash = crypto.createHash('sha256').update(cancelToken).digest('hex');
+
+    const order = await this.ordersRepository.createOrder({
       orderNumber,
       userId,
       email: resolvedEmail,
@@ -256,8 +262,11 @@ export class OrdersService {
       shippingMethodName: pricing.shippingMethodName,
       shippingAddressId: finalAddressId,
       paymentMethod: dto.paymentMethod,
-      customerNote: dto.customerNote,
+      paymentExpiresAt,
+      cancelTokenHash,
     }, tx);
+
+    return { order, cancelToken };
   }
 
   private async safeInvalidateCartCache(cartId: string, userId?: string, sessionId?: string | null) {
@@ -371,47 +380,65 @@ export class OrdersService {
     });
   }
 
-  async cancel(id: string, userId?: string, email?: string, reason?: string) {
+  async safeCancelOrder(id: string, reason: CancelReason, note?: string) {
+    return this.ordersRepository.runTransaction(async (tx) => {
+      const order = await this.ordersRepository.getOrderByIdSimple(id, tx);
+      if (!order) return false;
+
+      const cancelClaim = await this.ordersRepository.updateManyOrders(
+        {
+          id,
+          status: { in: [OrderStatus.PENDING, OrderStatus.CONFIRMED] },
+          paymentStatus: PaymentStatus.PENDING,
+        },
+        {
+          status: OrderStatus.CANCELLED,
+          cancelledAt: new Date(),
+          cancelReason: reason,
+          ...((order as any).customerNote && { customerNote: (order as any).customerNote })
+        },
+        tx
+      );
+
+      if (cancelClaim.count !== 1) {
+        return false;
+      }
+
+      const items = await this.ordersRepository.getOrderItemsByOrderId(id, tx);
+      await this.ordersRepository.restoreInventory(items, tx);
+
+      return true;
+    });
+  }
+
+  async cancel(id: string, userId?: string, role?: UserRole, cancelTokenRaw?: string, reason?: string) {
     const order = await this.ordersRepository.getOrderByIdForCancel(id);
     if (!order) throw new NotFoundException('Order not found');
     
     // Check permission
-    if (order.userId) {
-      if (order.userId !== userId) throw new ForbiddenException('Forbidden order');
-    } else {
-      if (!email || order.email !== email) throw new ForbiddenException('Forbidden order');
+    const isAdminOrStaff = role === UserRole.ADMIN || role === UserRole.STAFF;
+    if (!isAdminOrStaff) {
+      if (order.userId) {
+        if (order.userId !== userId) throw new ForbiddenException('Forbidden order');
+      } else {
+        if (!cancelTokenRaw) throw new ForbiddenException('Forbidden order');
+        const hash = crypto.createHash('sha256').update(cancelTokenRaw).digest('hex');
+        if (order.cancelTokenHash !== hash) throw new ForbiddenException('Forbidden order');
+      }
     }
     
     if (!['PENDING', 'CONFIRMED'].includes(order.status)) {
       throw new BadRequestException('Order cannot be cancelled');
     }
 
-    return this.ordersRepository.runTransaction(async (tx) => {
-      const cancelClaim = await this.ordersRepository.updateManyOrders(
-        {
-          id,
-          userId: order.userId,
-          status: { in: [OrderStatus.PENDING, OrderStatus.CONFIRMED] },
-        },
-        {
-          status: OrderStatus.CANCELLED,
-          cancelledAt: new Date(),
-          customerNote: reason
-            ? [order.customerNote, `Cancel reason: ${reason}`].filter(Boolean).join('\n')
-            : order.customerNote,
-        },
-        tx
-      );
+    const cancelReason = isAdminOrStaff ? CancelReason.ADMIN_CANCELLED : CancelReason.CUSTOMER_CANCELLED;
+    const success = await this.safeCancelOrder(id, cancelReason, reason);
 
-      if (cancelClaim.count !== 1) {
-        throw new BadRequestException('Order cannot be cancelled');
-      }
+    if (!success) {
+      throw new BadRequestException('Order cannot be cancelled (maybe it is already cancelled or paid)');
+    }
 
-      const items = await this.ordersRepository.getOrderItemsByOrderId(id, tx);
-      await this.ordersRepository.restoreInventory(items, tx);
-
-      return this.ordersRepository.getOrderById(id, tx);
-    });
+    return this.ordersRepository.getOrderById(id);
   }
 
   /**

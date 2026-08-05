@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import backendAPI from '@/lib/api/backend-api';
 import { useCartStore } from '@/store/cart-store';
-import { transformCartResponse } from '@/lib/cart-utils';
+import { transformCartResponse, getOrCreateSessionId, storeCartId } from '@/lib/cart-utils';
 
 export function useAddCartItem() {
   const setCart = useCartStore((state) => state.setCart);
@@ -14,12 +14,25 @@ export function useAddCartItem() {
       variantId,
       quantity,
     }: {
-      cartId: string;
+      cartId: string | null;
       productId: string;
       variantId?: string | null;
       quantity: number;
     }) => {
-      const response = await backendAPI.addToCart(cartId, {
+      let activeCartId = cartId;
+      
+      if (!activeCartId) {
+        const sessionId = getOrCreateSessionId();
+        const cartResponse = await backendAPI.createCart(sessionId);
+        if (cartResponse?.data?.id) {
+          activeCartId = cartResponse.data.id;
+          storeCartId(activeCartId as string);
+        } else {
+          throw new Error('Không thể tạo giỏ hàng mới');
+        }
+      }
+
+      const response = await backendAPI.addToCart(activeCartId as string, {
         productId,
         variantId: variantId || undefined,
         quantity,

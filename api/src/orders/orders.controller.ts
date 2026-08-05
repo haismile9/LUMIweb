@@ -111,10 +111,11 @@ export class OrdersController {
   cancel(
     @Param('id') id: string,
     @Body('reason') reason: string,
-    @Body('email') email?: string,
+    @Body('cancelToken') cancelToken?: string,
     @GetCurrentUser('id') userId?: string,
+    @GetCurrentUser('role') role?: UserRole,
   ) {
-    return this.ordersService.cancel(id, userId, email, reason);
+    return this.ordersService.cancel(id, userId, role, cancelToken, reason);
   }
 
   @Roles(UserRole.ADMIN, UserRole.STAFF)

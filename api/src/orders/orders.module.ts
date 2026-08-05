@@ -7,6 +7,7 @@ import { CouponsModule } from '../coupons/coupons.module';
 import { CartModule } from '../cart/cart.module';
 import { OrdersRepository } from './repositories/orders.repository';
 import { OrderExpireProcessor } from './processors/order-expire.processor';
+import { OrderSweepCron } from './cron/order-sweep.cron';
 
 @Module({
   imports: [
@@ -18,7 +19,7 @@ import { OrderExpireProcessor } from './processors/order-expire.processor';
     }),
   ],
   controllers: [OrdersController],
-  providers: [OrdersService, OrdersRepository, OrderExpireProcessor],
+  providers: [OrdersService, OrdersRepository, OrderExpireProcessor, OrderSweepCron],
   exports: [OrdersService],
 })
 export class OrdersModule {}

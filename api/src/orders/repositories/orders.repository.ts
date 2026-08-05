@@ -52,7 +52,7 @@ export class OrdersRepository {
     const client = tx || this.prisma;
     return client.order.findUnique({
       where: { id },
-      select: { id: true, userId: true, email: true, status: true, customerNote: true },
+      select: { id: true, userId: true, email: true, status: true, cancelTokenHash: true },
     });
   }
 
@@ -203,6 +203,10 @@ export class OrdersRepository {
   }
 
   async createAddress(data: Prisma.AddressUncheckedCreateInput, tx: Prisma.TransactionClient) {
+    if (data.userId && data.isDefault === undefined) {
+      const existingCount = await tx.address.count({ where: { userId: data.userId } });
+      data.isDefault = existingCount === 0;
+    }
     return tx.address.create({ data });
   }
 

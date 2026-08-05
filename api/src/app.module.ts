@@ -27,9 +27,12 @@ import { AddressesModule } from './addresses/addresses.module';
 import { SettingsModule } from './settings/settings.module';
 import { PaymentsModule } from './payments/payments.module';
 
+import { ScheduleModule } from '@nestjs/schedule';
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ScheduleModule.forRoot(),
 
     RedisModule.forRootAsync({
       useFactory: (configService: ConfigService) => ({

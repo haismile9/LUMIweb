@@ -278,10 +278,17 @@ export const backendAPI = {
     email?: string;
     sessionId?: string;
   }) {
-    return backendFetch<{ message: string; order: any }>(`/orders`, {
+    // Call Next.js internal proxy API
+    const response = await fetch('/api/checkout', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(orderData),
     });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.message || 'Failed to create order');
+    }
+    return data as { message: string; order: any };
   },
 
   async getOrderByNumber(orderNumber: string, email: string) {
@@ -289,10 +296,17 @@ export const backendAPI = {
   },
 
   async cancelOrder(id: string, reason: string = 'Khách hàng hủy trên trang thanh toán', email?: string) {
-    return backendFetch<{ message: string; data?: any }>(`/orders/${id}/cancel`, {
+    // Call Next.js internal proxy API
+    const response = await fetch('/api/cancel', {
       method: 'POST',
-      body: JSON.stringify({ reason, email }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: id, reason, email }),
     });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.message || 'Failed to cancel order');
+    }
+    return data as { message: string; data?: any };
   },
 
   // Shipping Methods API

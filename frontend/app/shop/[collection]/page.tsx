@@ -26,9 +26,26 @@ export async function generateMetadata(props: { params: Promise<{ collection: st
 
   if (!collection) return notFound();
 
+  const title = collection.seo?.title || collection.title;
+  const description = collection.seo?.description || collection.description || `Xem các sản phẩm ${collection.title} chất lượng tại LUMI Eyewear`;
+
   return {
-    title: `LUMI Store | ${collection.seo?.title || collection.title}`,
-    description: collection.seo?.description || collection.description || `${collection.title} products`,
+    title: title,
+    description: description,
+    alternates: {
+      canonical: `/shop/${collection.handle}`,
+    },
+    openGraph: {
+      title: title,
+      description: description,
+      url: `/shop/${collection.handle}`,
+      type: 'website',
+    },
+    twitter: {
+      card: 'summary',
+      title: title,
+      description: description,
+    },
   };
 }
 

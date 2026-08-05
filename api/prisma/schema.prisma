@@ -477,9 +477,14 @@ model Order {
   staffNote    String? @db.Text
 
   // Dates
-  paidAt      DateTime?
-  fulfilledAt DateTime?
-  cancelledAt DateTime?
+  paidAt           DateTime?
+  fulfilledAt      DateTime?
+  cancelledAt      DateTime?
+  paymentExpiresAt DateTime?
+
+  // Security & Cancellation
+  cancelReason    CancelReason?
+  cancelTokenHash String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -513,18 +518,23 @@ enum OrderStatus {
 
 enum PaymentStatus {
   PENDING
-  AUTHORIZED
   PAID
-  PARTIALLY_PAID
-  REFUNDED
-  PARTIALLY_REFUNDED
   FAILED
+  REFUNDED
+  ORPHANED
 }
 
 enum FulfillmentStatus {
   UNFULFILLED
   PARTIALLY_FULFILLED
   FULFILLED
+  RETURNED
+}
+
+enum CancelReason {
+  CUSTOMER_CANCELLED
+  PAYMENT_EXPIRED
+  ADMIN_CANCELLED
 }
 
 // ============================================
@@ -532,23 +542,23 @@ enum FulfillmentStatus {
 // ============================================
 
 model Payment {
-  id             String        @id @default(uuid(7)) @db.Uuid
-  orderId        String        @db.Uuid
-  
-  method         String        // e.g., "cod", "sepay", "vnpay"
-  status         PaymentStatus @default(PENDING)
-  amount         Decimal       @db.Decimal(10, 2)
-  
-  // Strategy-specific fields
-  qrCode         String?       @db.Text
-  sepayReference String?       @unique  // idempotency key
-  transactionData Json?        // raw webhook payload
-  
-  paidAt         DateTime?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  id      String @id @default(uuid(7)) @db.Uuid
+  orderId String @db.Uuid
 
-  order          Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method String // e.g., "cod", "sepay", "vnpay"
+  status PaymentStatus @default(PENDING)
+  amount Decimal       @db.Decimal(10, 2)
+
+  // Strategy-specific fields
+  qrCode          String? @db.Text
+  sepayReference  String? @unique // idempotency key
+  transactionData Json? // raw webhook payload
+
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
   @@index([sepayReference])
