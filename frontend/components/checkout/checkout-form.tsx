@@ -66,7 +66,7 @@ export default function CheckoutForm({ cart }: CheckoutFormProps) {
       return addressHook.formData.city;
     } else if (addressHook.selectedAddressId) {
       const addr = (addressHook.addressesData?.data || []).find((a: any) => a.id === addressHook.selectedAddressId);
-      if (addr) return addr.city;
+      if (addr) return addr.province || addr.city;
     }
     return "";
   }, [addressHook.formData.city, addressHook.selectedAddressId, addressHook.useNewAddress, addressHook.addressesData]);

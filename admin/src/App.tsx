@@ -27,7 +27,6 @@ const PageEdit = lazy(() => import('./features/cms/pages/PageEdit'));
 const CouponsList = lazy(() => import('./features/coupons/pages/CouponsList'));
 const CouponForm = lazy(() => import('./features/coupons/pages/CouponForm'));
 const ShippingMethodsList = lazy(() => import('./features/shipping/pages/ShippingMethodsList'));
-const ShippingMethodForm = lazy(() => import('./features/shipping/pages/ShippingMethodForm'));
 const Settings = lazy(() => import('./features/settings/pages/SettingsList'));
 
 // Protected route wrapper with session restoration
@@ -142,8 +141,6 @@ function App() {
         <Route path="coupons/:id/edit" element={<RouteLoader><CouponForm /></RouteLoader>} />
 
         <Route path="shipping" element={<RouteLoader><ShippingMethodsList /></RouteLoader>} />
-        <Route path="shipping/new" element={<RouteLoader><ShippingMethodForm /></RouteLoader>} />
-        <Route path="shipping/:id/edit" element={<RouteLoader><ShippingMethodForm /></RouteLoader>} />
 
         <Route path="cms" element={<RouteLoader><PagesList /></RouteLoader>} />
         <Route path="cms/new" element={<RouteLoader><PageCreate /></RouteLoader>} />

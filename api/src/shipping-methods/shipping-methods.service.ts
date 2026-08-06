@@ -3,10 +3,14 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateShippingMethodDto } from './dto/create-shipping-method.dto';
 import { UpdateShippingMethodDto } from './dto/update-shipping-method.dto';
 import { CalculateShippingDto } from './dto/calculate-shipping.dto';
+import { ShippingZonesService } from '../shipping-zones/shipping-zones.service';
 
 @Injectable()
 export class ShippingMethodsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly shippingZonesService: ShippingZonesService,
+  ) {}
 
   async create(dto: CreateShippingMethodDto) {
     const existing = await this.prisma.shippingMethod.findUnique({
@@ -58,30 +62,53 @@ export class ShippingMethodsService {
     return this.prisma.shippingMethod.delete({ where: { id } });
   }
 
+  /**
+   * Tính phí vận chuyển khả dụng cho một đơn hàng.
+   *
+   * Logic: Lookup ShippingZone theo provinceCode → trả về Zone Rates.
+   * Nếu tỉnh chưa được phân vào zone nào → tìm zone fallback (không có location).
+   */
   async calculate(dto: CalculateShippingDto) {
-    const { shippingMethodCode, subtotal } = dto;
+    const { subtotal, provinceCode } = dto;
 
-    const method = await this.prisma.shippingMethod.findUnique({
-      where: { code: shippingMethodCode }
-    });
-
-    if (!method || !method.isActive) {
-      throw new BadRequestException('Phương thức vận chuyển không hợp lệ hoặc đã ngừng hoạt động');
+    if (!provinceCode) {
+      throw new BadRequestException('provinceCode là bắt buộc để tính phí vận chuyển');
     }
 
-    let cost = Number(method.price);
+    // Tìm zone phù hợp (zone có tỉnh đó, hoặc zone fallback không gán tỉnh nào)
+    const zone = await this.shippingZonesService.findZoneForProvince(provinceCode);
 
-    if (method.freeShippingThreshold && subtotal >= Number(method.freeShippingThreshold)) {
-      cost = 0;
+    if (!zone || zone.rates.length === 0) {
+      throw new BadRequestException(
+        'Chưa có cấu hình phí vận chuyển cho khu vực này. Vui lòng liên hệ shop.',
+      );
     }
+
+    const availableRates = zone.rates
+      .filter((rate) => rate.isActive)
+      .map((rate) => {
+        const baseCost = Number(rate.price);
+        const isFree =
+          rate.freeShippingThreshold !== null &&
+          subtotal >= Number(rate.freeShippingThreshold);
+        const cost = isFree ? 0 : baseCost;
+
+        return {
+          id: rate.id,
+          name: rate.name,
+          cost,
+          isFree,
+          estimatedDays: rate.estimatedDays,
+          estimatedDaysMax: rate.estimatedDaysMax,
+          zone: zone.name,
+        };
+      });
 
     return {
-      shippingMethod: method.name,
-      code: method.code,
-      cost,
-      estimatedDays: method.estimatedDays,
-      estimatedDaysMax: method.estimatedDaysMax,
-      isFree: cost === 0
+      provinceCode,
+      zone: zone.name,
+      rates: availableRates,
     };
   }
 }
+

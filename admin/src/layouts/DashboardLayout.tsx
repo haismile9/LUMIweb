@@ -64,7 +64,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     '/coupons': 'Mã giảm giá',
     '/coupons/new': 'Tạo mã giảm giá',
     '/shipping': 'Vận chuyển',
-    '/shipping/new': 'Tạo phương thức vận chuyển',
     '/cms': 'Trang CMS',
     '/cms/new': 'Tạo trang mới',
     '/settings': 'Cài đặt',

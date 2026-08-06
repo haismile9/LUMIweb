@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { addressesApi } from '@/lib/api-client';
 import { useAuthStore } from '@/store/auth-store';
 import { useVnUnits } from '@/hooks/use-vn-units';
@@ -58,6 +59,7 @@ export default function AddressesPage() {
     province: '',
     country: 'Vietnam',
     zip: '',
+    isDefault: false,
   });
 
   useEffect(() => {
@@ -87,6 +89,7 @@ export default function AddressesPage() {
         province: address.province,
         country: address.country,
         zip: address.zip || '',
+        isDefault: address.isDefault || false,
       });
     } else {
       setEditingAddress(null);
@@ -99,6 +102,7 @@ export default function AddressesPage() {
         province: '',
         country: 'Vietnam',
         zip: '',
+        isDefault: false,
       });
     }
     setDialogOpen(true);
@@ -112,7 +116,6 @@ export default function AddressesPage() {
       ...formData,
       name: user?.name || 'Khách hàng',
       phone: user?.phone || '',
-      province: formData.city, // Merge province with city
     };
 
     try {
@@ -301,6 +304,17 @@ export default function AddressesPage() {
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="flex items-center space-x-2 pt-2">
+                <Checkbox
+                  id="isDefault"
+                  checked={formData.isDefault}
+                  onCheckedChange={(checked) => setFormData({ ...formData, isDefault: checked as boolean })}
+                  disabled={editingAddress?.isDefault && addresses.length === 1}
+                />
+                <Label htmlFor="isDefault" className="text-sm font-normal cursor-pointer">
+                  Đặt làm địa chỉ mặc định
+                </Label>
               </div>
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? 'Đang lưu...' : (editingAddress ? 'Cập nhật' : 'Lưu địa chỉ')}

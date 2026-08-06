@@ -171,7 +171,7 @@ export default function PaymentPage({
     );
   }
 
-  const QR_URL = order.payments?.[0]?.qrCode || `https://img.vietqr.io/image/ACB-28833577-compact.jpg?amount=${order.total}&addInfo=${order.orderNumber}&accountName=LUMI`;
+  const QR_URL = order.payments?.[0]?.qrCode || `https://vietqr.app/img?bank=VietinBank&acc=106887196096&template=compact&amount=${order.total}&des=${order.orderNumber}&showinfo=true&holder=${encodeURIComponent('HO KINH DOANH CUA HANG MAT KINH LUMI')}`;
 
   return (
     <div className="min-h-screen bg-gray-50 py-12 flex flex-col items-center">

@@ -596,6 +596,43 @@ model OrderItem {
 }
 
 // ============================================
+// LOCATIONS — VIETNAM ADMINISTRATIVE UNITS
+// ============================================
+
+// 34 tỉnh/thành phố trực thuộc Trung ương (theo cấu trúc mới từ 1/7/2025)
+model Province {
+  code       String  @id                 // Mã đơn vị hành chính, ví dụ: "01", "79"
+  name       String                       // "Hà Nội", "Hồ Chí Minh"
+  nameEn     String? @map("name_en")      // "Ha Noi"
+  fullName   String  @map("full_name")    // "Thành phố Hà Nội"
+  fullNameEn String? @map("full_name_en") // "Ha Noi City"
+  codeName   String? @map("code_name")    // "ha_noi"
+
+  // Relations
+  wards                 Ward[]
+  addresses             Address[]
+  shippingZoneLocations ShippingZoneLocation[]
+
+  @@map("provinces")
+}
+
+// Xã/Phường (không còn cấp Quận/Huyện từ 1/7/2025)
+model Ward {
+  code         String  @id
+  name         String
+  nameEn       String? @map("name_en")
+  fullName     String? @map("full_name")
+  fullNameEn   String? @map("full_name_en")
+  codeName     String? @map("code_name")
+  provinceCode String  @map("province_code")
+
+  province Province @relation(fields: [provinceCode], references: [code])
+
+  @@index([provinceCode])
+  @@map("wards")
+}
+
+// ============================================
 // ADDRESSES
 // ============================================
 
@@ -608,13 +645,21 @@ model Address {
   company String?
   phone   String?
 
-  // Address
+  // Address (free-text — backward compat)
   address1 String
   address2 String?
   city     String
-  province String? // State/Province
+  province String? // Legacy free-text, dùng provinceName thay thế
   country  String  @default("VN")
   zip      String? // Optional zip/postal code
+
+  // Structured location — FK để validate + join ShippingZone
+  provinceCode String? @map("province_code")
+  wardCode     String? @map("ward_code")
+
+  // Snapshot tên tại thời điểm lưu (bảo toàn khi đổi tên hành chính)
+  provinceName String? @map("province_name")
+  wardName     String? @map("ward_name")
 
   // Flags
   isDefault Boolean @default(false)
@@ -622,11 +667,13 @@ model Address {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user           User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  shippingOrders Order[] @relation("ShippingAddress")
-  billingOrders  Order[] @relation("BillingAddress")
+  user           User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shippingOrders Order[]   @relation("ShippingAddress")
+  billingOrders  Order[]   @relation("BillingAddress")
+  provinceRef    Province? @relation(fields: [provinceCode], references: [code])
 
   @@index([userId])
+  @@index([provinceCode])
   @@map("addresses")
 }
 
@@ -839,9 +886,11 @@ model CouponUsage {
 }
 
 // ============================================
-// SHIPPING METHODS
+// SHIPPING METHODS (Legacy)
 // ============================================
 
+// @deprecated — Kiến trúc flat này sẽ được thay bởi ShippingZone + ShippingZoneRate.
+// Giữ lại để backward compat cho đến khi migration hoàn tất.
 model ShippingMethod {
   id   String @id @default(uuid(7)) @db.Uuid
   name String // "Giao hàng tiêu chuẩn", "Giao hàng nhanh"
@@ -857,7 +906,7 @@ model ShippingMethod {
   estimatedDays    Int? // 3-5 ngày
   estimatedDaysMax Int? // Max days
 
-  // Khu vực áp dụng (JSON array of province codes)
+  // @deprecated — Dùng ShippingZoneLocation thay thế
   availableProvinces String[] @default([]) // Empty = all provinces
 
   // Trạng thái
@@ -871,4 +920,73 @@ model ShippingMethod {
   @@index([code])
   @@index([isActive])
   @@map("shipping_methods")
+}
+
+// ============================================
+// SHIPPING ZONES
+// ============================================
+
+// Zone container — ví dụ: "Nội thành HCM", "Hà Nội", "Toàn quốc"
+model ShippingZone {
+  id          String  @id @default(uuid(7)) @db.Uuid
+  name        String  // "Nội thành HCM", "Toàn quốc"
+  description String?
+  isActive    Boolean @default(true)
+  position    Int     @default(0) // Thứ tự ưu tiên khi lookup (nhỏ hơn = ưu tiên cao hơn)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  locations ShippingZoneLocation[]
+  rates     ShippingZoneRate[]
+
+  @@index([isActive])
+  @@index([position])
+  @@map("shipping_zones")
+}
+
+// Tỉnh/thành nào thuộc zone nào
+// Constraint: 1 tỉnh chỉ thuộc đúng 1 zone (@@unique)
+model ShippingZoneLocation {
+  id           String @id @default(uuid(7)) @db.Uuid
+  zoneId       String @db.Uuid
+  provinceCode String @map("province_code")
+
+  zone     ShippingZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  province Province     @relation(fields: [provinceCode], references: [code])
+
+  @@unique([provinceCode]) // 1 tỉnh chỉ thuộc 1 zone tại một thời điểm
+  @@index([zoneId])
+  @@map("shipping_zone_locations")
+}
+
+// Mức phí vận chuyển trong mỗi zone
+model ShippingZoneRate {
+  id     String @id @default(uuid(7)) @db.Uuid
+  zoneId String @db.Uuid
+  name   String // "Giao hàng tiêu chuẩn", "Giao nhanh 2h"
+
+  // Phí cơ bản
+  price Decimal @db.Decimal(10, 2)
+
+  // Miễn phí ship nếu đơn >= threshold
+  freeShippingThreshold Decimal? @db.Decimal(10, 2)
+
+  // Điều kiện theo khối lượng (để mở rộng sau)
+  minWeight Decimal? @db.Decimal(10, 3) // kg
+  maxWeight Decimal? @db.Decimal(10, 3) // kg
+
+  estimatedDays    Int?
+  estimatedDaysMax Int?
+  isActive         Boolean @default(true)
+  position         Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  zone ShippingZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@index([zoneId])
+  @@index([isActive])
+  @@map("shipping_zone_rates")
 }

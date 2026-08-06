@@ -21,6 +21,8 @@ import { OrdersModule } from './orders/orders.module';
 import { CouponsModule } from './coupons/coupons.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { ShippingMethodsModule } from './shipping-methods/shipping-methods.module';
+import { ShippingZonesModule } from './shipping-zones/shipping-zones.module';
+import { LocationsModule } from './locations/locations.module';
 import { PagesModule } from './pages/pages.module';
 import { WishlistModule } from './wishlist/wishlist.module';
 import { AddressesModule } from './addresses/addresses.module';
@@ -91,7 +93,9 @@ import { ScheduleModule } from '@nestjs/schedule';
     OrdersModule,
     CouponsModule,
     ReviewsModule,
+    LocationsModule,
     ShippingMethodsModule,
+    ShippingZonesModule,
     PagesModule,
     WishlistModule,
     AddressesModule,

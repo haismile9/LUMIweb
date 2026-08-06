@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -24,6 +24,11 @@ export class AddressesService {
   async create(userId: string, dto: any) {
     return this.prisma.$transaction(async (tx) => {
       const existingCount = await tx.address.count({ where: { userId } });
+      
+      if (existingCount >= 5) {
+        throw new BadRequestException('Bạn chỉ có thể lưu tối đa 5 địa chỉ');
+      }
+
       const isDefault = dto.isDefault ?? existingCount === 0;
 
       if (isDefault) {
@@ -52,9 +57,27 @@ export class AddressesService {
   }
 
   async remove(userId: string, id: string) {
-    await this.findOne(userId, id);
-    await this.prisma.address.delete({ where: { id } });
-    return { success: true };
+    const address = await this.findOne(userId, id);
+    
+    return this.prisma.$transaction(async (tx) => {
+      await tx.address.delete({ where: { id } });
+      
+      if (address.isDefault) {
+        const latestAddress = await tx.address.findFirst({
+          where: { userId },
+          orderBy: { updatedAt: 'desc' }
+        });
+        
+        if (latestAddress) {
+          await tx.address.update({
+            where: { id: latestAddress.id },
+            data: { isDefault: true }
+          });
+        }
+      }
+      
+      return { success: true };
+    });
   }
 
   async setDefault(userId: string, id: string) {

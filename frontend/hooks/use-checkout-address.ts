@@ -51,7 +51,7 @@ export function useCheckoutAddress() {
     ) {
       const defaultAddress = addressesData.data.find(
         (addr: any) => addr.isDefault === true,
-      );
+      ) || addressesData.data[0];
       
       if (defaultAddress) {
         setSelectedAddressId(defaultAddress.id);
@@ -71,7 +71,7 @@ export function useCheckoutAddress() {
           name: address.name || prev.name,
           address1: address.address1 || prev.address1,
           ward: address.address2 || prev.ward,
-          city: address.city || prev.city,
+          city: address.province || address.city || prev.city,
           phone: address.phone || prev.phone,
         }));
         setUseNewAddress(false);

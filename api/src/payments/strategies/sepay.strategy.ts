@@ -15,13 +15,13 @@ export class VietQrSePayStrategy implements PaymentStrategy {
     const amount = Number(order.total);
     const content = order.orderNumber; // Using orderNumber as the transfer content
     
-    // Hardcoded for now, but should ideally come from ConfigService
-    const bankAcc = '28833577';
-    const bankCode = 'ACB';
-    const accountName = 'LUMI';
+    // Configuration for VietinBank business account
+    const bankCode = 'VietinBank';
+    const bankAcc = '106887196096';
+    const accountName = encodeURIComponent('HO KINH DOANH CUA HANG MAT KINH LUMI');
     
-    // SePay qr generation via img.vietqr.io
-    const qrUrl = `https://img.vietqr.io/image/${bankCode}-${bankAcc}-compact.jpg?amount=${amount}&addInfo=${content}&accountName=${accountName}`;
+    // QR generation using vietqr.app
+    const qrUrl = `https://vietqr.app/img?bank=${bankCode}&acc=${bankAcc}&template=compact&amount=${amount}&des=${content}&showinfo=true&holder=${accountName}`;
     
     const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
     const paymentUrl = `${frontendUrl}/payment/${encodeURIComponent(order.orderNumber)}`;
