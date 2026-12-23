@@ -1,60 +1,67 @@
-# LUMI Web Documentation
+# LUMI Web: Eyewear E-commerce
 
-Thư mục này chứa tất cả tài liệu kỹ thuật và hướng dẫn của dự án LUMI Web.
+A full-stack online eyewear store with a customer storefront, an admin dashboard and a REST API.
 
-## 📖 Tài liệu chính
+## Features
 
-### System Overview
-- **[PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md)** - Tổng quan về dự án LUMI Web
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** - Kiến trúc hệ thống chi tiết
+- Products, categories and collections
+- Cart, wishlist, checkout, orders and payments
+- Coupons, shipping methods and shipping zones
+- Email/password and Google sign-in
+- Product reviews, CMS pages, store settings and statistics
 
-## 📁 Cấu trúc thư mục
+## Tech stack
 
+| Part | Folder | Technology |
+|---|---|---|
+| API | `api/` | NestJS 11, Prisma 7, PostgreSQL, Redis, BullMQ, MinIO, Swagger |
+| Storefront | `frontend/` | Next.js 15, React 19, TanStack Query, Zustand, Tailwind CSS |
+| Admin | `admin/` | React 18, Vite, Ant Design, TanStack Query, Zustand |
+| Deployment | `nginx/`, `docker-compose.*.yml` | Docker Compose, Nginx |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  S[Storefront - Next.js] --> A[API - NestJS]
+  D[Admin - React] --> A
+  A --> P[(PostgreSQL)]
+  A --> R[(Redis / BullMQ)]
+  A --> M[(MinIO)]
 ```
-docs/                 
-├── PROJECT_OVERVIEW.md          # Tổng quan dự án
-├── ARCHITECTURE.md              # Kiến trúc hệ thống
-└── history/                     # Lịch sử migration & hoàn thành
-    ├── BACKEND_ONLY_MIGRATION.md
-    ├── CART_API_COMPLETE.md
-    ├── SHOPIFY_REMOVAL_COMPLETE.md
-    └── FRONTEND_BACKEND_INTEGRATION.md
 
-├── README.md                    # File này
+## Run locally
+
+Requirements: Node.js 22, Docker.
+
+```bash
+# 1. Infrastructure
+docker compose -f docker-compose.dev.yml up -d
+
+# 2. API (create api/.env first, see below)
+cd api && npm install
+npx prisma generate && npx prisma migrate dev
+npm run start:dev
+
+# 3. Storefront (in a new terminal)
+cd frontend && npm install && npm run dev
+
+# 4. Admin (in a new terminal)
+cd admin && npm install && npm run dev
 ```
 
-## 🔍 Tài liệu theo Module
+The API runs on port 5002 by default, with Swagger UI at `http://localhost:5002/api/docs`. The dev PostgreSQL container listens on port **5433**.
 
-### Backend API
-- [Backend README](../backend/README.md) - Quick start guide
-- [API Specification](../backend/API_SPEC.md) - Complete API docs
-- [API Endpoints](../backend/API_ENDPOINTS.md) - API reference
-- [Setup Guide](../backend/SETUP.md) - Detailed setup
-- [System Design](../backend/SYSTEM.md) - Backend architecture
+### Environment variables
 
-### Frontend (Client)
-- [Frontend README](../frontend/README.md) - Next.js app setup
-- [Frontend Integration](../frontend/FRONTEND_INTEGRATION.md) - Backend integration
+| App | Main variables |
+|---|---|
+| `api/.env` | `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_PUBLIC_URL`, `FRONTEND_URL`, `ADMIN_URL` |
+| `api/.env` (optional features) | `SMTP_*`, `GOOGLE_CLIENT_ID`, `SEPAY_WEBHOOK_API_KEY` |
+| `frontend/.env.local` | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_BACKEND_API_URL`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_SITE_URL` |
+| `admin/.env` | `VITE_API_URL`, `VITE_FRONTEND_URL` |
 
-### Admin Dashboard
-- [Admin README](../admin/README.md) - React SPA setup
-- [Admin Implementation](../admin/ADMIN_IMPLEMENTATION_COMPLETE.md) - Status
+## Documentation
 
-## 📚 Historical Documents
-
-Thư mục `history/` chứa các tài liệu lịch sử về quá trình phát triển:
-
-- **BACKEND_ONLY_MIGRATION.md** - Migration từ Shopify sang backend riêng
-- **CART_API_COMPLETE.md** - Hoàn thành Cart API
-- **SHOPIFY_REMOVAL_COMPLETE.md** - Gỡ bỏ Shopify hoàn toàn
-- **FRONTEND_BACKEND_INTEGRATION.md** - Tích hợp frontend với backend
-
-## 🚀 Quick Links
-
-- [Main README](../README.md) - Project root
-- [Backend API Docs](../backend/API_SPEC.md)
-- [System Architecture](ARCHITECTURE.md)
-
----
-
-**Last Updated:** 22/01/2026
+- [Project overview](docs/PROJECT_OVERVIEW.md)
+- [Architecture](docs/ARCHITECTURE.md)
