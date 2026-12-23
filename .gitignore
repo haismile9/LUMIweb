@@ -111,3 +111,7 @@ docker-compose.production.yml
 admin/Dockerfile
 backend/Dockerfile
 frontend/Dockerfile
+
+# Keys and certificates
+*.pem
+*.key
